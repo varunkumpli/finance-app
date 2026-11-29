@@ -263,13 +263,15 @@ function authReq(url,body,form){
 var IDT='https://identitytoolkit.googleapis.com/v1/accounts:';
 function toSession(j){return {idToken:j.idToken,refreshToken:j.refreshToken,user_id:j.localId,email:j.email};}
 
+/* Reload on a URL that always exists (a folder URL like /finance-app/ would 404 without index.html) */
+function goToApp(){var p=location.pathname;if(p.charAt(p.length-1)==='/')p+='App.html';location.replace(location.origin+p);}
 var refreshing=null;
 function refresh(){
   if(!session)return Promise.resolve(false);
   if(refreshing)return refreshing;
   refreshing=authReq('https://securetoken.googleapis.com/v1/token?key='+FIREBASE_API_KEY,'grant_type=refresh_token&refresh_token='+encodeURIComponent(session.refreshToken),true)
     .then(function(j){session.idToken=j.id_token;session.refreshToken=j.refresh_token;saveSession(session);return true;},
-          function(e){if(e.http){saveSession(null);location.reload();}return false;})
+          function(e){if(e.http){saveSession(null);goToApp();}return false;})
     .then(function(v){refreshing=null;return v;});
   return refreshing;
 }
@@ -397,7 +399,7 @@ window.__logout=function(){
   var finish=function(){
     var m=getMeta(),unsynced=hashOf(snapshot())!==m.hash&&hasData(snapshot());
     if(unsynced&&!confirm('Some recent changes have not been uploaded yet (you may be offline). Signing out will remove them from this device. Sign out anyway?'))return;
-    Object.keys(snapshot()).forEach(rm);rm('suite_sync_meta');saveSession(null);location.reload();
+    Object.keys(snapshot()).forEach(rm);rm('suite_sync_meta');saveSession(null);goToApp();
   };
   (timer?push():Promise.resolve()).then(finish,finish);
 };
