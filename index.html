@@ -188,6 +188,7 @@
 #auth-card button:disabled{opacity:.6;cursor:default}
 #a-msg{font-size:12px;min-height:16px;color:#ff6b6b}
 #a-msg.ok{color:#00d4aa}
+.a-pw{position:relative;display:flex}.a-pw input{flex:1;min-width:0;padding-right:66px}#auth-card .a-pw button{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:none;color:#9a92ff;padding:8px 10px;font-size:12px;font-weight:600;border-radius:8px}
 .a-toggle{font-size:12px;color:#70708a;text-align:center}
 .a-toggle a{color:#9a92ff;text-decoration:none}
 #acct-fab,.nav-acct{display:none}
@@ -387,7 +388,7 @@ document.addEventListener('click',function(e){var p=$('acct-pop');if(p&&p.classL
     <div class="a-logo">Finance App</div>
     <div class="a-sub">Sign in to access your data on any device</div>
     <input id="a-email" type="email" name="email" autocomplete="username" placeholder="Email" required>
-    <input id="a-pass" type="password" name="password" autocomplete="current-password" placeholder="Password (min 6 characters)" minlength="6" required>
+    <div class="a-pw"><input id="a-pass" type="password" name="password" autocomplete="current-password" placeholder="Password (min 6 characters)" minlength="6" required><button type="button" id="a-eye" onclick="var i=document.getElementById('a-pass'),s=i.type==='password';i.type=s?'text':'password';this.textContent=s?'Hide':'Show';">Show</button></div>
     <div id="a-msg"></div>
     <button type="submit" id="a-btn">Sign in</button>
     <div class="a-toggle"><span id="a-q">New here?</span> <a href="#" id="a-tg" onclick="return window.__authToggle()">Create an account</a></div>
