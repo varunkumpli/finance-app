@@ -189,6 +189,14 @@
 #a-msg{font-size:12px;min-height:16px;color:#ff6b6b}
 #a-msg.ok{color:#00d4aa}
 .a-pw{position:relative;display:flex}.a-pw input{flex:1;min-width:0;padding-right:66px}#auth-card .a-pw button{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:none;color:#9a92ff;padding:8px 10px;font-size:12px;font-weight:600;border-radius:8px}
+#acct-pop{width:250px}
+#acct-pop button{margin-top:6px}
+#acct-pop input[type=password],#acct-pop input[type=text]{width:100%;background:#0d0d18;border:1px solid #2a2a44;border-radius:8px;padding:8px 10px;color:#e2e8f0;font-size:12px;font-family:inherit;outline:none;margin-bottom:6px}
+#acct-pop input:focus{border-color:#6c63ff}
+#acct-pop .pw-show{display:flex;align-items:center;gap:6px;font-size:11px;color:#9090b0;margin:2px 0 6px;cursor:pointer}
+#acct-pop .pw-show input{width:auto;margin:0}
+#pw-msg{font-size:11px;color:#ff6b6b;min-height:14px;margin-bottom:2px}
+#pw-msg.ok{color:#00d4aa}
 .a-toggle{font-size:12px;color:#70708a;text-align:center}
 .a-toggle a{color:#9a92ff;text-decoration:none}
 #acct-fab,.nav-acct{display:none}
@@ -355,6 +363,29 @@ window.__authSubmit=function(ev){
   });
   return false;
 };
+window.__pwForm=function(open){
+  $('pw-form').style.display=open?'block':'none';$('pw-open').style.display=open?'none':'block';
+  ['pw-cur','pw-new','pw-new2'].forEach(function(i){var e=$(i);e.value='';e.type='password';});
+  var c=$('pw-showchk');if(c)c.checked=false;var m=$('pw-msg');m.textContent='';m.className='';
+};
+window.__pwShow=function(on){['pw-cur','pw-new','pw-new2'].forEach(function(i){$(i).type=on?'text':'password';});};
+window.__changePw=function(){
+  var cur=$('pw-cur').value,nw=$('pw-new').value,nw2=$('pw-new2').value,m=$('pw-msg'),b=$('pw-save');
+  m.className='';m.textContent='';
+  if(!cur||!nw||!nw2){m.textContent='Please fill in all three fields.';return;}
+  if(nw.length<6){m.textContent='New password must be at least 6 characters.';return;}
+  if(nw!==nw2){m.textContent='The new passwords do not match.';return;}
+  if(nw===cur){m.textContent='The new password must be different.';return;}
+  b.disabled=true;
+  authReq(IDT+'signInWithPassword?key='+FIREBASE_API_KEY,{email:session.email,password:cur,returnSecureToken:true})
+  .then(function(j){return authReq(IDT+'update?key='+FIREBASE_API_KEY,{idToken:j.idToken,password:nw,returnSecureToken:true});})
+  .then(function(j){
+    session.idToken=j.idToken;session.refreshToken=j.refreshToken;saveSession(session);
+    m.className='ok';m.textContent='Password changed ✓';setTimeout(function(){__pwForm(false);},1800);
+  }).catch(function(e){
+    m.textContent=(e&&e.http)?(e.message==='Incorrect email or password.'?'Your current password is incorrect.':e.message):'Could not reach the server. Check your connection.';
+  }).then(function(){b.disabled=false;});
+};
 window.__acctToggle=function(){var p=$('acct-pop');if(p)p.classList.toggle('open');};
 window.__logout=function(){
   var finish=function(){
@@ -395,7 +426,18 @@ document.addEventListener('click',function(e){var p=$('acct-pop');if(p&&p.classL
   </form>
 </div>
 <div id="acct-fab" onclick="__acctToggle()" title="Account">👤</div>
-<div id="acct-pop"><div class="p-email" id="acct-email"></div><div class="p-status" id="acct-status"></div><button onclick="__logout()">Sign out</button></div>
+<div id="acct-pop"><div class="p-email" id="acct-email"></div><div class="p-status" id="acct-status"></div>
+<div id="pw-form" style="display:none">
+  <input id="pw-cur" type="password" placeholder="Current password" autocomplete="current-password">
+  <input id="pw-new" type="password" placeholder="New password (min 6)" autocomplete="new-password">
+  <input id="pw-new2" type="password" placeholder="Confirm new password" autocomplete="new-password">
+  <label class="pw-show"><input type="checkbox" id="pw-showchk" onchange="__pwShow(this.checked)"> Show passwords</label>
+  <div id="pw-msg"></div>
+  <button type="button" id="pw-save" onclick="__changePw()">Save new password</button>
+  <button type="button" onclick="__pwForm(false)">Cancel</button>
+</div>
+<button type="button" id="pw-open" onclick="__pwForm(true)">Change password</button>
+<button type="button" onclick="__logout()">Sign out</button></div>
 <script>window.__authInit&&window.__authInit();</script>
 
 <!-- MOBILE BOTTOM NAV (suite level) -->
