@@ -245,9 +245,9 @@ function $(id){return document.getElementById(id);}
 function setStatus(t){var e=$('acct-status');if(e)e.textContent=t;}
 function httpErr(m){var e=new Error(m);e.http=true;return e;}
 var FRIENDLY={
-  EMAIL_EXISTS:'An account with this email already exists. Try signing in.',
-  INVALID_LOGIN_CREDENTIALS:'Incorrect email or password.',INVALID_PASSWORD:'Incorrect email or password.',EMAIL_NOT_FOUND:'Incorrect email or password.',
-  WEAK_PASSWORD:'Password must be at least 6 characters.',INVALID_EMAIL:'Please enter a valid email address.',
+  EMAIL_EXISTS:'That username is already taken. Sign in, or pick another one.',
+  INVALID_LOGIN_CREDENTIALS:'Incorrect username or password.',INVALID_PASSWORD:'Incorrect username or password.',EMAIL_NOT_FOUND:'Incorrect username or password.',
+  WEAK_PASSWORD:'Password must be at least 6 characters.',INVALID_EMAIL:'Please enter a valid username or email.',
   TOO_MANY_ATTEMPTS_TRY_LATER:'Too many attempts. Please try again later.',USER_DISABLED:'This account has been disabled.',
   OPERATION_NOT_ALLOWED:'Email/password sign-in is not enabled in Firebase (Authentication > Sign-in method).'
 };
@@ -337,6 +337,9 @@ function startFrames(){
   if(typeof window.loadFrame==='function'){window.loadFrame('mf');setTimeout(function(){window.loadFrame('calc');},200);setTimeout(function(){window.loadFrame('bucket');},500);}
 }
 
+var FAKE_DOMAIN='@financeapp.local';
+function toEmail(raw){raw=(raw||'').trim().toLowerCase();if(raw.indexOf('@')>=0)return raw;return /^[a-z0-9._-]{3,30}$/.test(raw)?raw+FAKE_DOMAIN:'';}
+function niceName(e){e=e||'';return e.slice(-FAKE_DOMAIN.length)===FAKE_DOMAIN?e.slice(0,-FAKE_DOMAIN.length):e;}
 window.__authToggle=function(){
   authMode=authMode==='signin'?'signup':'signin';
   var s=authMode==='signin';
@@ -344,13 +347,16 @@ window.__authToggle=function(){
   $('a-q').textContent=s?'New here?':'Already have an account?';
   $('a-tg').textContent=s?'Create an account':'Sign in';
   $('a-pass').setAttribute('autocomplete',s?'current-password':'new-password');
+  $('a-hint').style.display=s?'none':'block';
   $('a-msg').textContent='';
   return false;
 };
 window.__authSubmit=function(ev){
   if(ev&&ev.preventDefault)ev.preventDefault();
-  var email=$('a-email').value.trim(),pw=$('a-pass').value,btn=$('a-btn'),msg=$('a-msg');
-  msg.className='';msg.textContent='';btn.disabled=true;
+  var email=toEmail($('a-email').value),pw=$('a-pass').value,btn=$('a-btn'),msg=$('a-msg');
+  msg.className='';msg.textContent='';
+  if(!email){msg.textContent='Username must be 3-30 characters: letters, numbers, dot, underscore or dash.';return false;}
+  btn.disabled=true;
   authReq(IDT+(authMode==='signup'?'signUp':'signInWithPassword')+'?key='+FIREBASE_API_KEY,{email:email,password:pw,returnSecureToken:true})
   .then(function(j){
     var meta=getMeta();
@@ -383,7 +389,7 @@ window.__changePw=function(){
     session.idToken=j.idToken;session.refreshToken=j.refreshToken;saveSession(session);
     m.className='ok';m.textContent='Password changed ✓';setTimeout(function(){__pwForm(false);},1800);
   }).catch(function(e){
-    m.textContent=(e&&e.http)?(e.message==='Incorrect email or password.'?'Your current password is incorrect.':e.message):'Could not reach the server. Check your connection.';
+    m.textContent=(e&&e.http)?(e.message==='Incorrect username or password.'?'Your current password is incorrect.':e.message):'Could not reach the server. Check your connection.';
   }).then(function(){b.disabled=false;});
 };
 window.__acctToggle=function(){var p=$('acct-pop');if(p)p.classList.toggle('open');};
@@ -401,7 +407,7 @@ window.__authInit=function(){
   window.__authBlock=true;
   if(!session){ov.style.display='flex';return;}
   document.documentElement.classList.add('has-acct');
-  var em=session.email||'';var setEm=function(){var a=$('acct-email'),b=$('acct-email-nav');if(a)a.textContent=em;if(b)b.textContent=em||'Account';};setEm();document.addEventListener('DOMContentLoaded',setEm);
+  var em=niceName(session.email||'');var setEm=function(){var a=$('acct-email'),b=$('acct-email-nav');if(a)a.textContent=em;if(b)b.textContent=em||'Account';};setEm();document.addEventListener('DOMContentLoaded',setEm);
   initSync().then(startFrames);
 };
 document.addEventListener('visibilitychange',function(){
@@ -418,7 +424,8 @@ document.addEventListener('click',function(e){var p=$('acct-pop');if(p&&p.classL
   <form id="auth-card" onsubmit="return window.__authSubmit(event)">
     <div class="a-logo">Finance App</div>
     <div class="a-sub">Sign in to access your data on any device</div>
-    <input id="a-email" type="email" name="email" autocomplete="username" placeholder="Email" required>
+    <input id="a-email" type="text" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Username or email" required>
+    <div id="a-hint" style="display:none;font-size:11px;color:#70708a;line-height:1.45">Pick a username (letters, numbers, . _ -). No email needed. Note: without a real email, a forgotten password cannot be reset by email, so keep it safe.</div>
     <div class="a-pw"><input id="a-pass" type="password" name="password" autocomplete="current-password" placeholder="Password (min 6 characters)" minlength="6" required><button type="button" id="a-eye" onclick="var i=document.getElementById('a-pass'),s=i.type==='password';i.type=s?'text':'password';this.textContent=s?'Hide':'Show';">Show</button></div>
     <div id="a-msg"></div>
     <button type="submit" id="a-btn">Sign in</button>
