@@ -369,7 +369,7 @@ window.__authInit=function(){
   window.__authBlock=true;
   if(!session){ov.style.display='flex';return;}
   document.documentElement.classList.add('has-acct');
-  var em=session.email||'';$('acct-email').textContent=em;$('acct-email-nav').textContent=em||'Account';
+  var em=session.email||'';var setEm=function(){var a=$('acct-email'),b=$('acct-email-nav');if(a)a.textContent=em;if(b)b.textContent=em||'Account';};setEm();document.addEventListener('DOMContentLoaded',setEm);
   initSync().then(startFrames);
 };
 document.addEventListener('visibilitychange',function(){
