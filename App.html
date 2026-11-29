@@ -635,12 +635,15 @@ function gStepUpSIP(rem, roi, mo, stepup) {
 }
 
 function gTodayStr() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function gStartOf(g) { return g.startDate || (g.createdAt ? new Date(g.createdAt).toISOString().slice(0, 10) : ''); }
+function gDShort(d) { return d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; }
 // Months from today (or from the start date, if it is still in the future) to the target date
 function gMonthsTo(startDate, targetDate) {
   if (!targetDate) return 0;
   var from = new Date();
   if (startDate) { var sd = new Date(startDate); if (sd > from) from = sd; }
-  return Math.ceil(Math.ceil((new Date(targetDate) - from) / 86400000) / 30);
+  var days = (new Date(targetDate) - from) / 86400000;
+  return days > 0 ? Math.max(1, Math.round(days / 30.4375)) : 0;
 }
 
 function gStatus(g) {
@@ -730,6 +733,7 @@ function renderGoals() {
       + '<div style="flex:1;height:6px;background:#26262e;border-radius:3px;overflow:hidden;"><div style="height:100%;border-radius:3px;background:' + color + ';width:' + pct.toFixed(1) + '%;transition:width 0.4s;"></div></div>'
       + '<span style="font-size:11px;font-weight:600;color:#94a3b8;flex-shrink:0;min-width:38px;text-align:right;">' + pct.toFixed(1) + '%</span>'
       + '</div>'
+      + '<div style="font-size:10px;color:#64748b;margin-top:5px;">🚩 ' + (gDShort(gStartOf(g)) || '—') + ' &nbsp;→&nbsp; 📆 ' + (g.targetDate ? gDShort(g.targetDate) : 'No target date') + '</div>'
       + '<div style="margin-top:5px;"><span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;background:' + status.bg + ';color:' + status.color + ';">' + status.label + '</span></div>'
       + '</div>'
       + '<span style="color:#475569;font-size:20px;flex-shrink:0;">&#8250;</span>'
@@ -774,6 +778,8 @@ function openGoalDetail(id) {
   const sf = Math.max(g.target - effectiveInvested, 0);
 
   rows += row('🎯', 'Target', gFmt(g.target));
+  if (gStartOf(g)) rows += row('🚩', 'Start Date', gDShort(gStartOf(g)));
+  if (!g.targetDate) rows += row('📆', 'Target Date', 'Not set', '#64748b');
   rows += row('💼', 'Invested', gFmt(effectiveInvested), '#00d4aa');
   if (sf > 0) rows += row('⚡', 'Remaining Gap', gFmt(sf), '#f0b429');
 
@@ -781,11 +787,13 @@ function openGoalDetail(id) {
     const dd = Math.ceil((new Date(g.targetDate) - new Date()) / 86400000);
     const mo = gMonthsTo(g.startDate, g.targetDate);
     const ds = new Date(g.targetDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-    if (g.startDate) rows += row('🚩', 'Start Date', new Date(g.startDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }));
     rows += row('📆', 'Target Date', ds);
     if (dd > 0) {
-      const tl = dd > 365 ? Math.floor(dd / 365) + 'y ' + Math.floor((dd % 365) / 30) + 'm left' : dd + ' days left';
-      rows += row('⏳', 'Time Left', tl);
+      var sdt = g.startDate ? new Date(g.startDate) : null, toStart = sdt ? Math.ceil((sdt - new Date()) / 86400000) : 0;
+      if (toStart > 0) rows += row('⏩', 'Starts In', toStart >= 30 ? Math.round(toStart / 30.4375) + ' month' + (Math.round(toStart / 30.4375) === 1 ? '' : 's') : toStart + ' days');
+      const tl = mo >= 12 ? Math.floor(mo / 12) + 'y ' + (mo % 12) + 'm left' : (mo > 1 ? mo + ' months left' : dd + ' days left');
+      rows += row('⏳', toStart > 0 ? 'Time Left (from start)' : 'Time Left', tl);
+      if (mo > 0) rows += row('🗓️', 'SIP Period', Math.floor(mo / 12) + 'y ' + (mo % 12) + 'm (' + mo + ' months)');
       if (g.roi) rows += row('📈', 'Expected Return', g.roi + '% p.a.');
       if (sf > 0 && mo > 0) {
         const baseSip = gSIP(sf, g.roi || 12, mo);
@@ -799,7 +807,6 @@ function openGoalDetail(id) {
       rows += row('⚠️', 'Status', 'Overdue', '#ef4444');
     }
   } else {
-    if (g.startDate) rows += row('🚩', 'Start Date', new Date(g.startDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }));
     if (g.roi) rows += row('📈', 'Expected Return', g.roi + '% p.a.');
   }
   if (g.notes) rows += row('📝', 'Notes', g.notes);
@@ -10437,11 +10444,10 @@ function stepUpCorpus(monthly, roiAnnual, stepUpAnnual, years) {
   const r = roiAnnual / 100 / 12;
   let corpus = 0;
   let sip = monthly;
-  for (let y = 0; y < years; y++) {
-    for (let m = 0; m < 12; m++) {
-      corpus = corpus * (1 + r) + sip;
-    }
-    sip *= (1 + stepUpAnnual / 100);
+  const N = Math.round(years * 12); // part-years allowed: 19.33 yrs = 232 months
+  for (let m = 0; m < N; m++) {
+    if (m > 0 && m % 12 === 0) sip *= (1 + stepUpAnnual / 100);
+    corpus = (corpus + sip) * (1 + r); // SIP at start of month, same as sipCorpus / solveSIP
   }
   return corpus;
 }
@@ -10450,9 +10456,10 @@ function stepUpCorpus(monthly, roiAnnual, stepUpAnnual, years) {
 function stepUpInvested(monthly, stepUpAnnual, years) {
   let invested = 0;
   let sip = monthly;
-  for (let y = 0; y < years; y++) {
-    invested += sip * 12;
-    sip *= (1 + stepUpAnnual / 100);
+  const N = Math.round(years * 12);
+  for (let m = 0; m < N; m++) {
+    if (m > 0 && m % 12 === 0) sip *= (1 + stepUpAnnual / 100);
+    invested += sip;
   }
   return invested;
 }
@@ -11578,7 +11585,7 @@ function ybHook(fn, key, resultsId, build) {
 // (due = SIP at start of month, like sipCorpus; full = whole years, like stepUpCorpus)
 function ybAccum(o) {
   var r = o.roi / 1200, lump = o.lump || 0, step = o.step || 0, infl = o.inf || 0;
-  var N = o.full ? Math.ceil(o.yrs) * 12 : Math.round(o.yrs * 12);
+  var N = Math.round(o.yrs * 12);
   if (!(N > 0)) return null;
   var bal = 0, inv = lump, cur = o.sip || 0, prev = lump, rows = [];
   for (var m = 1; m <= N; m++) {
@@ -11626,10 +11633,10 @@ function ybTable(rows, keys, head, target, title) {
   return d;
 }
 
-function ybStepUpLumpsumReturns() { return ybTable(ybAccum({ lump: g('sul-ls'), sip: g('sul-sip'), step: g('sul-step'), roi: g('sul-roi'), yrs: g('sul-yr'), full: true }), ['yr', 'sip', 'inv', 'gain', 'bal'], ['Year', 'Monthly SIP', 'Invested', 'Gains', 'Balance']); }
+function ybStepUpLumpsumReturns() { return ybTable(ybAccum({ lump: g('sul-ls'), sip: g('sul-sip'), step: g('sul-step'), roi: g('sul-roi'), yrs: g('sul-yr'), full: true, due: true }), ['yr', 'sip', 'inv', 'gain', 'bal'], ['Year', 'Monthly SIP', 'Invested', 'Gains', 'Balance']); }
 function ybSipReturns() { return ybTable(ybAccum({ sip: g('sipr-sip'), roi: g('sipr-roi'), yrs: g('sipr-yr'), due: true }), ['yr', 'inv', 'gain', 'bal'], ['Year', 'Invested', 'Gains', 'Balance']); }
 function ybLumpsumReturns() { return ybTable(ybAccum({ lump: g('lsr-amt'), roi: g('lsr-roi'), yrs: g('lsr-yr') }), ['yr', 'open', 'growth', 'bal'], ['Year', 'Opening', 'Growth', 'Balance']); }
-function ybStepUpReturns() { return ybTable(ybAccum({ sip: g('sur-sip'), step: g('sur-step'), roi: g('sur-roi'), yrs: g('sur-yr'), full: true }), ['yr', 'sip', 'inv', 'gain', 'bal'], ['Year', 'Monthly SIP', 'Invested', 'Gains', 'Balance']); }
+function ybStepUpReturns() { return ybTable(ybAccum({ sip: g('sur-sip'), step: g('sur-step'), roi: g('sur-roi'), yrs: g('sur-yr'), full: true, due: true }), ['yr', 'sip', 'inv', 'gain', 'bal'], ['Year', 'Monthly SIP', 'Invested', 'Gains', 'Balance']); }
 function ybGoalSip() {
   var ta = g('sip-ta'), roi = g('sip-roi'), yrs = sipGoalYrs();
   if (!(ta > 0) || !(yrs > 0)) return null;
@@ -11638,7 +11645,7 @@ function ybGoalSip() {
 function ybGoalStepUp() {
   var ta = g('su-ta'), roi = g('su-roi'), yrs = g('su-yr'), step = g('su-step');
   if (!(ta > 0) || !(yrs > 0)) return null;
-  return ybTable(ybAccum({ sip: solveStepUpSIP(ta, roi, step, yrs), step: step, roi: roi, yrs: yrs, full: true }), ['yr', 'sip', 'inv', 'bal', 'pct'], ['Year', 'Monthly SIP', 'Invested', 'Balance', '% of target'], ta);
+  return ybTable(ybAccum({ sip: solveStepUpSIP(ta, roi, step, yrs), step: step, roi: roi, yrs: yrs, full: true, due: true }), ['yr', 'sip', 'inv', 'bal', 'pct'], ['Year', 'Monthly SIP', 'Invested', 'Balance', '% of target'], ta);
 }
 function ybGoalLumpsum() {
   var ta = g('ls-ta'), roi = g('ls-roi'), yrs = g('ls-yr');
@@ -11650,12 +11657,12 @@ function ybGoalStepUpLumpsum() {
   if (!(ta > 0) || !(yrs > 0)) return null;
   var gap = Math.max(0, ta - ls * Math.pow(1 + roi / 100, yrs));
   var monthly = gap > 0 ? solveStepUpSIP(gap, roi, step, yrs) : 0;
-  return ybTable(ybAccum({ lump: ls, sip: monthly, step: step, roi: roi, yrs: yrs, full: true }), ['yr', 'sip', 'inv', 'bal', 'pct'], ['Year', 'Monthly SIP', 'Invested', 'Balance', '% of target'], ta);
+  return ybTable(ybAccum({ lump: ls, sip: monthly, step: step, roi: roi, yrs: yrs, full: true, due: true }), ['yr', 'sip', 'inv', 'bal', 'pct'], ['Year', 'Monthly SIP', 'Invested', 'Balance', '% of target'], ta);
 }
 function ybSipInflation() { return ybTable(ybAccum({ sip: g('sipi-sip'), roi: g('sipi-roi'), yrs: g('sipi-yr'), inf: g('sipi-inf'), due: true }), ['yr', 'inv', 'bal', 'real'], ['Year', 'Invested', 'Balance', 'Real value']); }
-function ybStepUpInflation() { return ybTable(ybAccum({ sip: g('sui-sip'), step: g('sui-step'), roi: g('sui-roi'), yrs: g('sui-yr'), inf: g('sui-inf'), full: true }), ['yr', 'sip', 'inv', 'bal', 'real'], ['Year', 'Monthly SIP', 'Invested', 'Balance', 'Real value']); }
+function ybStepUpInflation() { return ybTable(ybAccum({ sip: g('sui-sip'), step: g('sui-step'), roi: g('sui-roi'), yrs: g('sui-yr'), inf: g('sui-inf'), full: true, due: true }), ['yr', 'sip', 'inv', 'bal', 'real'], ['Year', 'Monthly SIP', 'Invested', 'Balance', 'Real value']); }
 function ybLumpsumInflation() { return ybTable(ybAccum({ lump: g('lsi-ls'), roi: g('lsi-roi'), yrs: g('lsi-yr'), inf: g('lsi-inf') }), ['yr', 'inv', 'bal', 'real'], ['Year', 'Invested', 'Balance', 'Real value']); }
-function ybStepUpLumpsumInflation() { return ybTable(ybAccum({ lump: g('suli-ls'), sip: g('suli-sip'), step: g('suli-step'), roi: g('suli-roi'), yrs: g('suli-yr'), inf: g('suli-inf'), full: true }), ['yr', 'sip', 'inv', 'bal', 'real'], ['Year', 'Monthly SIP', 'Invested', 'Balance', 'Real value']); }
+function ybStepUpLumpsumInflation() { return ybTable(ybAccum({ lump: g('suli-ls'), sip: g('suli-sip'), step: g('suli-step'), roi: g('suli-roi'), yrs: g('suli-yr'), inf: g('suli-inf'), full: true, due: true }), ['yr', 'sip', 'inv', 'bal', 'real'], ['Year', 'Monthly SIP', 'Invested', 'Balance', 'Real value']); }
 
 function ybGoal() {
   var pv = g('goal-pv'), yrs = g('goal-yr'), inf = g('goal-inf'), cc = g('goal-cc'), roi = g('goal-roi');
