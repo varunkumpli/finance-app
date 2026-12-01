@@ -15356,21 +15356,32 @@ ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.c
     </div>
   </div>
 <script>
-/* ROI inputs: mouse-wheel moves value by 0.1% */
+/* ROI inputs: mouse-wheel moves value by 0.1%, never below 0 */
 (function(){
-  var EXTRA = ['g-roi','ret-pre','ret-post','swp2-rate'];
+  var EXTRA = ['g-roi','ret-pre','ret-post','swp2-rate','mp-post'];
   function isRoi(el){
     if(!el || el.tagName!=='INPUT' || el.type!=='number') return false;
     if(/-roi$/.test(el.id) || EXTRA.indexOf(el.id)!==-1) return true;
     var grp = el.closest('.input-group'), lab = grp && grp.querySelector('label');
     return !!(lab && /\bROI\b/i.test(lab.textContent));
   }
+  var acc = 0, lastT = 0, lastEl = null;
   document.addEventListener('wheel', function(e){
     var el = e.target;
     if(!isRoi(el)) return;
     e.preventDefault();
+    var now = Date.now();
+    if(el !== lastEl || now - lastT > 250) acc = 0;
+    lastEl = el;
+    var d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+    acc += d;
+    if(Math.abs(acc) < 100) return;      /* wait for one wheel notch worth of scrolling */
+    var dir = acc < 0 ? 1 : -1;
+    acc = 0;
+    if(now - lastT < 80) return;         /* limit speed so trackpads do not race ahead */
+    lastT = now;
     var v = parseFloat(el.value); if(isNaN(v)) v = 0;
-    v = Math.round((v + (e.deltaY < 0 ? 0.1 : -0.1)) * 10) / 10;
+    v = Math.round((v + dir * 0.1) * 10) / 10;
     if(v < 0) v = 0;
     el.step = '0.1';
     el.value = v.toFixed(1);
@@ -15378,7 +15389,6 @@ ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.c
     el.dispatchEvent(new Event('change',{bubbles:true}));
   }, {passive:false});
   document.addEventListener('focusin', function(e){ if(isRoi(e.target)){ e.target.step='0.1'; e.target.min='0'; } });
-  /* hard floor at 0 for typing, arrow keys and pasting */
   function clampRoi(e){
     var el = e.target;
     if(!isRoi(el)) return;
