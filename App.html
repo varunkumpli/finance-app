@@ -15355,5 +15355,43 @@ ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.c
       <button id="g-dp-delete" style="padding:9px 14px;border-radius:8px;border:1px solid #3d1515;background:#1a0808;color:#ef4444;cursor:pointer;font-size:13px;font-family:'Inter',sans-serif;">&#x2715;</button>
     </div>
   </div>
+<script>
+/* ROI inputs: mouse-wheel moves value by 0.1% */
+(function(){
+  var EXTRA = ['g-roi','ret-pre','ret-post','swp2-rate'];
+  function isRoi(el){
+    if(!el || el.tagName!=='INPUT' || el.type!=='number') return false;
+    if(/-roi$/.test(el.id) || EXTRA.indexOf(el.id)!==-1) return true;
+    var grp = el.closest('.input-group'), lab = grp && grp.querySelector('label');
+    return !!(lab && /\bROI\b/i.test(lab.textContent));
+  }
+  document.addEventListener('wheel', function(e){
+    var el = e.target;
+    if(!isRoi(el)) return;
+    e.preventDefault();
+    var v = parseFloat(el.value); if(isNaN(v)) v = 0;
+    v = Math.round((v + (e.deltaY < 0 ? 0.1 : -0.1)) * 10) / 10;
+    if(v < 0) v = 0;
+    el.step = '0.1';
+    el.value = v.toFixed(1);
+    el.dispatchEvent(new Event('input',{bubbles:true}));
+    el.dispatchEvent(new Event('change',{bubbles:true}));
+  }, {passive:false});
+  document.addEventListener('focusin', function(e){ if(isRoi(e.target)){ e.target.step='0.1'; e.target.min='0'; } });
+  /* hard floor at 0 for typing, arrow keys and pasting */
+  function clampRoi(e){
+    var el = e.target;
+    if(!isRoi(el)) return;
+    var n = parseFloat(el.value);
+    if(!isNaN(n) && n < 0) el.value = '0';
+  }
+  document.addEventListener('input', clampRoi, true);
+  document.addEventListener('change', clampRoi, true);
+  document.addEventListener('keydown', function(e){
+    if(isRoi(e.target) && (e.key === '-' || e.key === 'Subtract')) e.preventDefault();
+  }, true);
+  document.querySelectorAll('input[type=number]').forEach(function(el){ if(isRoi(el)){ el.min='0'; el.step='0.1'; } });
+})();
+</script>
 </body>
 </html>
