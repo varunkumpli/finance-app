@@ -1245,6 +1245,26 @@ function deleteGoal(id){
   if(!confirm('Delete this goal?'))return;
   gGoals=gGoals.filter(function(g){return g.id!==id;});gSave();renderGoals();
 }
+/* Scroll (mouse wheel / arrow keys) to step the Target Amount and Already Invested fields */
+function gStepAmt(el, dir) {
+  var v = gNum(el.id);
+  var step = v < 1000000 ? 10000 : (v < 10000000 ? 100000 : 1000000);
+  v = dir > 0 ? (Math.floor(v / step) + 1) * step : Math.max(0, (Math.ceil(v / step) - 1) * step);
+  gSetAmt(el.id, v);
+  updateGoalPreview();
+}
+window.addEventListener('DOMContentLoaded',function(){
+  ['g-target','g-invested'].forEach(function(id){
+    var el=document.getElementById(id); if(!el) return;
+    el.addEventListener('wheel',function(e){
+      if(document.activeElement!==el) return;
+      e.preventDefault(); gStepAmt(el, e.deltaY<0?1:-1);
+    },{passive:false});
+    el.addEventListener('keydown',function(e){
+      if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();gStepAmt(el,e.key==='ArrowUp'?1:-1);}
+    });
+  });
+});
 window.addEventListener('DOMContentLoaded',function(){var _gm=document.getElementById('g-modal');if(_gm)_gm.addEventListener('click',function(e){if(e.target===this)closeGoalModal();});});
 
 </script>
