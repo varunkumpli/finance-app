@@ -3096,7 +3096,7 @@ canvas { max-width: 240px; }
             <div id="navFetchStatus" style="font-size:10px;color:var(--ink3);display:flex;align-items:center;gap:5px;"></div>
           </div>
           <div style="position:relative;">
-            <input type="number" id="modalNav" placeholder="Auto-fetched from date, or enter manually" step="0.01" style="padding:10px 12px;width:100%;" oninput="calcModalAmount('nav')">
+            <input type="number" id="modalNav" min="0" onkeydown="blockNegKey(event)" placeholder="Auto-fetched from date, or enter manually" step="0.01" style="padding:10px 12px;width:100%;" oninput="calcModalAmount('nav')">
             <div id="navFetchSpinner" style="display:none;position:absolute;right:12px;top:50%;transform:translateY(-50%);">
               <div class="spinner" style="width:14px;height:14px;"></div>
             </div>
@@ -3104,11 +3104,11 @@ canvas { max-width: 240px; }
         </div>
         <div class="input-group">
           <div class="input-label" id="modalUnitsLabel">Units Purchased</div>
-          <input type="number" id="modalUnits" placeholder="e.g. 100.123" step="0.001" style="padding:10px 12px;width:100%;" oninput="calcModalAmount('units')">
+          <input type="number" id="modalUnits" min="0" onkeydown="blockNegKey(event)" placeholder="e.g. 100.123" step="0.001" style="padding:10px 12px;width:100%;" oninput="calcModalAmount('units')">
         </div>
         <div class="input-group">
           <div class="input-label" id="modalAmountLabel">Total Amount (₹)</div>
-          <input type="number" id="modalAmount" placeholder="Auto-calculated" step="0.01" style="padding:10px 12px;width:100%;" oninput="calcModalAmount('amount')">
+          <input type="number" id="modalAmount" min="0" onkeydown="blockNegKey(event)" placeholder="Auto-calculated" step="0.01" style="padding:10px 12px;width:100%;" oninput="calcModalAmount('amount')">
         </div>
         <div class="input-group full" id="modalStampNote" style="display:none;font-size:11px;color:var(--ink3);margin-top:-6px;"></div>
         <div class="input-group full" id="redeemNoticeWrap" style="display:none;">
@@ -3203,15 +3203,15 @@ canvas { max-width: 240px; }
         </div>
         <div class="input-group full">
           <div class="input-label">Purchase NAV (₹)</div>
-          <input type="number" id="editNav" placeholder="e.g. 45.23" step="0.0001" style="padding:10px 12px;width:100%;" oninput="calcEditAmount('nav')">
+          <input type="number" id="editNav" min="0" onkeydown="blockNegKey(event)" placeholder="e.g. 45.23" step="0.0001" style="padding:10px 12px;width:100%;" oninput="calcEditAmount('nav')">
         </div>
         <div class="input-group">
           <div class="input-label">Units Purchased</div>
-          <input type="number" id="editUnits" placeholder="e.g. 100.123" step="0.001" style="padding:10px 12px;width:100%;" oninput="calcEditAmount('units')">
+          <input type="number" id="editUnits" min="0" onkeydown="blockNegKey(event)" placeholder="e.g. 100.123" step="0.001" style="padding:10px 12px;width:100%;" oninput="calcEditAmount('units')">
         </div>
         <div class="input-group">
           <div class="input-label">Total Amount (₹)</div>
-          <input type="number" id="editAmount" placeholder="Auto-calculated" step="0.01" style="padding:10px 12px;width:100%;" oninput="calcEditAmount('amount')">
+          <input type="number" id="editAmount" min="0" onkeydown="blockNegKey(event)" placeholder="Auto-calculated" step="0.01" style="padding:10px 12px;width:100%;" oninput="calcEditAmount('amount')">
         </div>
         <div class="input-group full">
           <div class="input-label">Notes (optional)</div>
@@ -6544,6 +6544,14 @@ async function onModalDateChange() {
 // When nav changes → recalc amount (units take priority)
 // Stamp duty: 0.005% on MF purchases (SIP, lump sum, switch-in) from 1 Jul 2020.
 // Deducted from the amount paid; units are allotted on (amount - duty) / NAV. Not on redemptions.
+// NAV, units and amount can never be negative
+function blockNegKey(e) { if (e.key === '-' || e.key === '+' || e.key === 'e' || e.key === 'E') e.preventDefault(); }
+function clampPositive(ids) {
+  ids.forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el && el.value !== '' && parseFloat(el.value) < 0) el.value = Math.abs(parseFloat(el.value));
+  });
+}
 var STAMP_DUTY_RATE = 0.00005;
 function stampDutyApplies(type, dateStr) {
   return type !== 'Sell' && (!dateStr || dateStr >= '2020-07-01');
@@ -6563,6 +6571,7 @@ function refreshStampNote() {
 }
 
 function calcModalAmount(changedField) {
+  clampPositive(['modalNav', 'modalUnits', 'modalAmount']);
   const navEl = document.getElementById('modalNav');
   const unitsEl = document.getElementById('modalUnits');
   const amountEl = document.getElementById('modalAmount');
@@ -6596,6 +6605,7 @@ async function saveInvestment() {
   const date = document.getElementById('modalDate').value;
   const txType = document.getElementById('modalType').value;
   if (!units || !nav || !amount || !date) { toast('Please fill all fields', 'error'); return; }
+  if (units <= 0 || nav <= 0 || amount <= 0) { toast('NAV, units and amount must be positive', 'error'); return; }
 
   // For Sell type: compute realised P&L using avg cost of existing holdings in this fund
   let realisedPnl = null;
@@ -8942,6 +8952,7 @@ function closeEditModal() {
 }
 
 function calcEditAmount(changed) {
+  clampPositive(['editNav', 'editUnits', 'editAmount']);
   const nav = parseFloat(document.getElementById('editNav').value);
   const units = parseFloat(document.getElementById('editUnits').value);
   const amount = parseFloat(document.getElementById('editAmount').value);
@@ -8968,6 +8979,7 @@ async function saveEditHolding() {
   const amount = parseFloat(document.getElementById('editAmount').value);
   const date = document.getElementById('editDate').value;
   if (!units || !nav || !amount || !date) { toast('Please fill all fields', 'error'); return; }
+  if (units <= 0 || nav <= 0 || amount <= 0) { toast('NAV, units and amount must be positive', 'error'); return; }
   holdings[idx].type = document.getElementById('editType').value;
   holdings[idx].date = date;
   holdings[idx].purchaseNav = nav;
