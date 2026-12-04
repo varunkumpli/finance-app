@@ -7546,10 +7546,37 @@ const AMC_LOGO_DOMAINS = {
   'kotak':            ['kotak.com','kotakbank.com'],
 };
 
+// AMCs that were missing from the map above
+Object.assign(AMC_LOGO_DOMAINS, {
+  'jioblackrock':     ['jioblackrock.com'],
+  'jio blackrock':    ['jioblackrock.com'],
+  'helios':           ['heliosmf.in'],
+  'iti':              ['itimf.com'],
+  'old bridge':       ['oldbridgemf.com'],
+  'taurus':           ['taurusmutualfund.com'],
+  'angel one':        ['angelone.in'],
+  'choice':           ['choiceindia.com'],
+  'unifi':            ['unifiamc.com'],
+  'bnp paribas':      ['barodabnpparibasmf.in'],
+  'baroda bnp paribas': ['barodabnpparibasmf.in'],
+  'mahindra manulife': ['mahindramanulife.com'],
+  'franklin templeton': ['franklintempleton.com'],
+  'sundaram':         ['sundarammutual.com','sundaramfinance.in'],
+  'the wealth company': ['thewealthcompany.com'],
+  'wealth company':   ['thewealthcompany.com']
+});
+// Pre-sorted: longest key first, so "mirae asset" / "icici prudential" win over short keys
+var _amcKeysSorted = null;
 function getAmcDomains(schemeName) {
-  const n = (schemeName || '').toLowerCase();
-  for (const [key, domains] of Object.entries(AMC_LOGO_DOMAINS)) {
-    if (n.includes(key)) return Array.isArray(domains) ? domains : [domains];
+  if (!_amcKeysSorted) _amcKeysSorted = Object.keys(AMC_LOGO_DOMAINS).sort(function(a, b) { return b.length - a.length; });
+  // Whole-word match only, so 'uti' no longer matches "Solutions", 'lt' no longer matches "Multi", etc.
+  const n = ' ' + (schemeName || '').toLowerCase().replace(/[^a-z0-9&]+/g, ' ').trim() + ' ';
+  for (const key of _amcKeysSorted) {
+    if (key === 'lt') continue;
+    if (n.indexOf(' ' + key + ' ') !== -1) {
+      const domains = AMC_LOGO_DOMAINS[key];
+      return Array.isArray(domains) ? domains : [domains];
+    }
   }
   return null;
 }
@@ -7586,7 +7613,7 @@ function preloadAllAmcLogos() {
     if (_logoCache[domain]) return;
     var candidates = [
       'https://www.google.com/s2/favicons?domain=' + domain + '&sz=128',
-      'https://logo.clearbit.com/' + domain,
+      'https://icons.duckduckgo.com/ip3/' + domain + '.ico',
       'https://icon.horse/icon/' + domain,
     ];
     var idx = 0;
@@ -7595,7 +7622,7 @@ function preloadAllAmcLogos() {
       var url = candidates[idx++];
       var probe = new Image();
       probe.onload = function() {
-        if (probe.naturalWidth > 1) { _logoCache[domain] = url; }
+        if (probe.naturalWidth > (url.indexOf('google.com/s2') !== -1 ? 16 : 1)) { _logoCache[domain] = url; }
         else tryNext();
       };
       probe.onerror = tryNext;
@@ -7623,7 +7650,7 @@ function loadAmcLogo(imgEl, domain, fallbackSrc) {
     candidates.push('https://www.google.com/s2/favicons?domain=' + d + '&sz=128');
   });
   domains.forEach(function(d) {
-    candidates.push('https://logo.clearbit.com/' + d);
+    candidates.push('https://icons.duckduckgo.com/ip3/' + d + '.ico');
   });
   domains.forEach(function(d) {
     candidates.push('https://icon.horse/icon/' + d);
@@ -7635,7 +7662,7 @@ function loadAmcLogo(imgEl, domain, fallbackSrc) {
     var url = candidates[idx++];
     var probe = new Image();
     probe.onload = function() {
-      if (probe.naturalWidth > 1) {
+      if (probe.naturalWidth > (url.indexOf('google.com/s2') !== -1 ? 16 : 1)) {
         imgEl.src = probe.src;
         // Cache against matching domain
         domains.forEach(function(d) {
