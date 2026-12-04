@@ -226,7 +226,7 @@ var LS=window.localStorage;
 var origSet=Storage.prototype.setItem,origRemove=Storage.prototype.removeItem;
 var session=null,timer=null,ready=false,reloading=false,authMode='signin';
 
-function isSyncKey(k){return typeof k==='string'&&k!=='mft_banner_dismissed'&&(k.indexOf('mft_')===0||k.indexOf('bsp_')===0||k==='suite_goals');}
+function isSyncKey(k){return typeof k==='string'&&k!=='mft_banner_dismissed'&&k!=='mft_fundlist_v1'&&(k.indexOf('mft_')===0||k.indexOf('bsp_')===0||k==='suite_goals');}
 function rd(k){try{return LS.getItem(k);}catch(e){return null;}}
 function wr(k,v){try{origSet.call(LS,k,v);}catch(e){}}
 function rm(k){try{origRemove.call(LS,k);}catch(e){}}
