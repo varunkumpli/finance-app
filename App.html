@@ -3110,6 +3110,7 @@ canvas { max-width: 240px; }
           <div class="input-label" id="modalAmountLabel">Total Amount (₹)</div>
           <input type="number" id="modalAmount" placeholder="Auto-calculated" step="0.01" style="padding:10px 12px;width:100%;" oninput="calcModalAmount('amount')">
         </div>
+        <div class="input-group full" id="modalStampNote" style="display:none;font-size:11px;color:var(--ink3);margin-top:-6px;"></div>
         <div class="input-group full" id="redeemNoticeWrap" style="display:none;">
           <div style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);border-radius:8px;padding:10px 14px;font-size:12px;color:#f87171;">
             <strong>Redemption:</strong> Units will be deducted from your portfolio. Realised P&L will be calculated automatically.
@@ -5499,40 +5500,77 @@ function navigate(page) {
 // ============================================================
 //  FETCH FUND LIST
 // ============================================================
+// Keep only Direct Growth-type plans (hide Regular, IDCW/dividend payout, ELSS)
+function isListedFund(name) {
+  var n = (name || '').toLowerCase();
+  if (n.indexOf('dividend') !== -1 && n.indexOf('dividend yield') === -1) return false;
+  return n.indexOf('regular plan') === -1 &&
+         n.indexOf(' - regular') === -1 &&
+         n.indexOf('(regular)') === -1 &&
+         n.indexOf('regular fund') === -1 &&
+         n.indexOf('idcw') === -1 &&
+         n.indexOf('elss') === -1 &&
+         n.indexOf('tax saver') === -1 &&
+         n.indexOf('tax saving') === -1;
+}
+var FUNDLIST_CACHE_KEY = 'mft_fundlist_v1';
+var _fundListLive = false;      // true once the real mfapi list (or its cache) is loaded
+var _fundListPromise = null;
+var _fundListFailedAt = 0;
+
+function fetchWithTimeout(url, ms) {
+  var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  var t = ctrl ? setTimeout(function() { ctrl.abort(); }, ms) : null;
+  return fetch(url, ctrl ? { signal: ctrl.signal } : undefined).finally(function() { if (t) clearTimeout(t); });
+}
+
 async function fetchFundList() {
-  if (allFunds.length > 0) return;
-  try {
-    const res = await fetch('https://api.mfapi.in/mf');
-    if (!res.ok) throw new Error('API error');
-    const data = await res.json();
-    allFunds = Array.isArray(data) ? data : [];
-    if (allFunds.length === 0) throw new Error('Empty fund list');
-    // Filter out Regular Plan, IDCW and ELSS funds — show only Direct Growth
-    allFunds = allFunds.filter(function(f) {
-      var n = (f.schemeName || '').toLowerCase();
-      return n.indexOf('regular plan') === -1 &&
-             n.indexOf(' - regular') === -1 &&
-             n.indexOf('(regular)') === -1 &&
-             n.indexOf('idcw') === -1 &&
-             n.indexOf('dividend') === -1 &&
-             n.indexOf('elss') === -1 &&
-             n.indexOf('tax saver') === -1 &&
-             n.indexOf('tax saving') === -1;
-    });
-  } catch(e) {
-    console.warn('Could not fetch live fund list, using offline data:', e);
-    allFunds = MOCK_FUNDS.filter(function(f) {
-      var n = (f.schemeName || '').toLowerCase();
-      return n.indexOf('regular plan') === -1 &&
-             n.indexOf(' - regular') === -1 &&
-             n.indexOf('(regular)') === -1 &&
-             n.indexOf('idcw') === -1 &&
-             n.indexOf('dividend') === -1 &&
-             n.indexOf('elss') === -1 &&
-             n.indexOf('tax saver') === -1 &&
-             n.indexOf('tax saving') === -1;
-    });
-  }
+  if (_fundListLive) return;
+  // After a failure, don't hammer the network on every keystroke — retry after 15s
+  if (allFunds.length > 0 && Date.now() - _fundListFailedAt < 15000) return;
+  if (_fundListPromise) return _fundListPromise;
+  _fundListPromise = (async function() {
+    var list = null;
+    // 1) fresh cache (< 3 days)
+    try {
+      var c = JSON.parse(localStorage.getItem(FUNDLIST_CACHE_KEY) || 'null');
+      if (c && c.t && c.d && c.d.length > 1000 && Date.now() - c.t < 3 * 86400000) {
+        list = c.d.map(function(x) { return { schemeCode: x[0], schemeName: x[1] }; });
+      }
+    } catch(e) {}
+    // 2) network, with timeout + retries (mobile networks often drop a large response)
+    if (!list) {
+      for (var i = 0; i < 3 && !list; i++) {
+        try {
+          var res = await fetchWithTimeout('https://api.mfapi.in/mf', 30000);
+          if (!res.ok) throw new Error('API error');
+          var data = await res.json();
+          if (!Array.isArray(data) || data.length === 0) throw new Error('Empty fund list');
+          list = data.filter(function(f) { return isListedFund(f.schemeName); });
+          try { localStorage.setItem(FUNDLIST_CACHE_KEY, JSON.stringify({ t: Date.now(), d: list.map(function(f) { return [f.schemeCode, f.schemeName]; }) })); } catch(e) {}
+        } catch(e) {
+          console.warn('Fund list fetch failed (attempt ' + (i + 1) + '):', e);
+          list = null;
+        }
+      }
+    }
+    // 3) stale cache (any age) beats the tiny offline sample
+    if (!list) {
+      try {
+        var c2 = JSON.parse(localStorage.getItem(FUNDLIST_CACHE_KEY) || 'null');
+        if (c2 && c2.d && c2.d.length > 1000) list = c2.d.map(function(x) { return { schemeCode: x[0], schemeName: x[1] }; });
+      } catch(e) {}
+    }
+    if (list) {
+      allFunds = list.filter(function(f) { return isListedFund(f.schemeName); });
+      _fundListLive = true;
+    } else {
+      // Offline sample only — NOT marked live, so the next search retries the network
+      allFunds = MOCK_FUNDS.filter(function(f) { return isListedFund(f.schemeName); });
+      _fundListFailedAt = Date.now();
+    }
+  })();
+  try { await _fundListPromise; } finally { _fundListPromise = null; }
 }
 
 // ============================================================
@@ -5614,34 +5652,41 @@ function setSearchFilter(keyword, btn) {
 }
 async function searchFunds(q, inputId, resultsId, onSelect) {
   if (q.length < 3) { document.getElementById(resultsId).classList.remove('open'); return; }
+  if (!_fundListLive) {
+    var box = document.getElementById(resultsId);
+    box.innerHTML = '<div style="padding:14px;color:var(--ink3);font-size:12px;">Loading fund list…</div>';
+    box.classList.add('open');
+  }
   await fetchFundList();
-  const lower = q.toLowerCase();
-  var results = allFunds.filter(f => f.schemeName.toLowerCase().includes(lower));
-  // Always hide IDCW and Regular Plan funds — show only Growth/Direct plans everywhere
-  results = results.filter(function(f) {
+  // Word-based match: every typed word must appear somewhere in the name (any order)
+  const tokens = q.toLowerCase().split(' ').filter(Boolean);
+  const lower = q.toLowerCase().trim();
+  var results = allFunds.filter(function(f) {
     var n = f.schemeName.toLowerCase();
-    return n.indexOf('idcw') === -1 && n.indexOf('regular plan') === -1 && n.indexOf(' - regular') === -1 && n.indexOf('(regular)') === -1 && n.indexOf('regular fund') === -1 && n.indexOf('elss') === -1 && n.indexOf('tax saver') === -1 && n.indexOf('tax saving') === -1;
+    return tokens.every(function(t) { return n.indexOf(t) !== -1; });
   });
-  // For Search NAV page: already filtered above (global now)
+  // Rank: name starts with query > Direct plans > shorter names > alphabetical
+  results.sort(function(a, b) {
+    var an = a.schemeName.toLowerCase(), bn = b.schemeName.toLowerCase();
+    var as = an.indexOf(lower) === 0 ? 0 : 1, bs = bn.indexOf(lower) === 0 ? 0 : 1;
+    if (as !== bs) return as - bs;
+    var ad = an.indexOf('direct') !== -1 ? 0 : 1, bd = bn.indexOf('direct') !== -1 ? 0 : 1;
+    if (ad !== bd) return ad - bd;
+    return an.length - bn.length || an.localeCompare(bn);
+  });
+  // For Search NAV page: apply the category chip filter
   if (inputId === 'navSearch' && _searchFilter) {
     if (_searchFilter === 'equity') {
-      // Equity filter: use category inference to find true equity funds
       results = results.filter(function(f) {
         var cat = inferFundCategory(f.schemeName);
         return cat.toLowerCase().indexOf('equity scheme') !== -1;
-      });
-      // Sort equity funds: Direct Growth first, then alphabetical
-      results.sort(function(a, b) {
-        var aD = a.schemeName.toLowerCase().indexOf('direct') !== -1 ? 0 : 1;
-        var bD = b.schemeName.toLowerCase().indexOf('direct') !== -1 ? 0 : 1;
-        if (aD !== bD) return aD - bD;
-        return a.schemeName.localeCompare(b.schemeName);
       });
     } else {
       results = results.filter(function(f) { return f.schemeName.toLowerCase().indexOf(_searchFilter) !== -1; });
     }
   }
-  results = results.slice(0, 15);
+  var _totalMatches = results.length;
+  results = results.slice(0, 40);
   const container = document.getElementById(resultsId);
   if (results.length === 0) {
     container.innerHTML = '<div style="padding:14px;color:var(--ink3);font-size:12px;">No funds found</div>';
@@ -6204,6 +6249,7 @@ function onModalTypeChange() {
     if (amtLabel) amtLabel.textContent = 'Total Amount (₹)';
     if (redeemNotice) redeemNotice.style.display = 'none';
   }
+  refreshStampNote();
 }
 
 function openAddModalForSearchFund() {
@@ -6487,6 +6533,8 @@ async function onModalDateChange() {
   if (nav) {
     document.getElementById('modalNav').value = nav;
     calcModalAmount('nav');
+  } else {
+    refreshStampNote();
   }
 }
 
@@ -6494,6 +6542,26 @@ async function onModalDateChange() {
 // When units change → recalc amount
 // When amount changes → recalc units
 // When nav changes → recalc amount (units take priority)
+// Stamp duty: 0.005% on MF purchases (SIP, lump sum, switch-in) from 1 Jul 2020.
+// Deducted from the amount paid; units are allotted on (amount - duty) / NAV. Not on redemptions.
+var STAMP_DUTY_RATE = 0.00005;
+function stampDutyApplies(type, dateStr) {
+  return type !== 'Sell' && (!dateStr || dateStr >= '2020-07-01');
+}
+function stampDutyOn(gross) { return Math.round(gross * STAMP_DUTY_RATE * 100) / 100; }
+function showStampNote(gross, applies) {
+  var el = document.getElementById('modalStampNote');
+  if (!el) return;
+  if (!applies || !(gross > 0)) { el.style.display = 'none'; return; }
+  var d = stampDutyOn(gross);
+  el.innerHTML = 'Stamp duty (0.005%): ₹' + d.toFixed(2) + ' &nbsp;·&nbsp; Net invested: ₹' + (gross - d).toFixed(2);
+  el.style.display = 'block';
+}
+function refreshStampNote() {
+  showStampNote(parseFloat(document.getElementById('modalAmount').value),
+    stampDutyApplies(document.getElementById('modalType').value, document.getElementById('modalDate').value));
+}
+
 function calcModalAmount(changedField) {
   const navEl = document.getElementById('modalNav');
   const unitsEl = document.getElementById('modalUnits');
@@ -6502,18 +6570,22 @@ function calcModalAmount(changedField) {
   const nav = parseFloat(navEl.value);
   const units = parseFloat(unitsEl.value);
   const amount = parseFloat(amountEl.value);
+  const applies = stampDutyApplies(document.getElementById('modalType').value, document.getElementById('modalDate').value);
 
   if (isNaN(nav) || nav <= 0) return;
 
   if (changedField === 'units' || changedField === 'nav') {
     if (!isNaN(units) && units > 0) {
-      amountEl.value = (units * nav).toFixed(2);
+      const net = units * nav;
+      amountEl.value = (applies ? net / (1 - STAMP_DUTY_RATE) : net).toFixed(2);
     }
   } else if (changedField === 'amount') {
     if (!isNaN(amount) && amount > 0) {
-      unitsEl.value = (amount / nav).toFixed(3);
+      const netAmt = applies ? amount - stampDutyOn(amount) : amount;
+      unitsEl.value = (netAmt / nav).toFixed(3);
     }
   }
+  refreshStampNote();
 }
 
 async function saveInvestment() {
@@ -6547,6 +6619,7 @@ async function saveInvestment() {
     purchaseNav: nav,
     amount: txType === 'Sell' ? -Math.abs(amount) : amount,
     realisedPnl: realisedPnl,
+    stampDuty: stampDutyApplies(txType, date) ? stampDutyOn(amount) : 0,
     notes: document.getElementById('modalNotes').value,
     currentNav: null,
     currentDate: null,
@@ -8872,11 +8945,17 @@ function calcEditAmount(changed) {
   const nav = parseFloat(document.getElementById('editNav').value);
   const units = parseFloat(document.getElementById('editUnits').value);
   const amount = parseFloat(document.getElementById('editAmount').value);
+  const hid = parseInt(document.getElementById('editHoldingId').value);
+  const hh = holdings.find(x => x.id === hid);
+  const applies = stampDutyApplies(hh ? hh.type : '', document.getElementById('editDate').value);
   if (changed === 'nav' || changed === 'units') {
-    if (nav && units) document.getElementById('editAmount').value = (nav * units).toFixed(2);
+    if (nav && units) {
+      const net = nav * units;
+      document.getElementById('editAmount').value = (applies ? net / (1 - STAMP_DUTY_RATE) : net).toFixed(2);
+    }
   } else if (changed === 'amount') {
-    if (nav && amount) document.getElementById('editUnits').value = (amount / nav).toFixed(3);
-    else if (units && amount) document.getElementById('editNav').value = (amount / units).toFixed(4);
+    if (nav && amount) document.getElementById('editUnits').value = ((applies ? amount - stampDutyOn(amount) : amount) / nav).toFixed(3);
+    else if (units && amount) document.getElementById('editNav').value = ((applies ? amount - stampDutyOn(amount) : amount) / units).toFixed(4);
   }
 }
 
