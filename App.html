@@ -214,6 +214,10 @@ html.has-acct .nav-acct{display:flex}
   #acct-pop{bottom:calc(114px + env(safe-area-inset-bottom));left:8px}
 }
 
+  /* Add Goal: hide up/down arrows on number fields (all screen sizes) */
+  div#g-modal input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+  div#g-modal input[type=number]::-webkit-outer-spin-button, div#g-modal input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
   /* Goals yearly plan: ₹ Real toggle (same look as Smart Calculators) */
   .yb-tgl { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; font-family: 'Inter', sans-serif; font-size: 10px; font-weight: 600; letter-spacing: 0.3px; text-transform: none; color: #8a8aa8; }
   .yb-tgl .sw { position: relative; width: 24px; height: 13px; border-radius: 7px; background: #2e2e3a; transition: background 0.15s; flex: none; }
