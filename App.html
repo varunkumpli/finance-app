@@ -785,6 +785,61 @@ function gYBTable(g, kind) {
     + '<div style="font-size:10px;color:#475569;margin-top:6px;">Today = manual invested + live linked-fund value (' + gFmt(eff) + '), held flat; the plan builds the remaining ' + gFmt(gap) + '.</div>'
     + (rl ? '<div style="font-size:10px;color:#475569;margin-top:4px;">₹ Real = balance in today\u2019s money at ' + gYBReal.inf + '% yearly inflation.</div>' : '');
 }
+function gYBTotalTable(kind) {
+  var goals = gGoals.filter(function(g) { return g.targetDate; });
+  var fm = gFundMap(), inc = [], skipped = [], maxY = G_YB_START;
+  goals.forEach(function(g) {
+    var ty = new Date(g.targetDate).getFullYear(), yrs = ty - G_YB_START + 1;
+    var eff = gEffInvested(g, fm), gap = Math.max(gTgt(g) - eff, 0);
+    if (yrs < 1 || gap <= 0) { skipped.push(g.name); return; }
+    var roi = g.roi || 12, su = g.stepup != null ? g.stepup : 10;
+    var rows = gPlanRows(kind, gap, eff, roi, yrs * 12, su, new Date(G_YB_START, 0, 1));
+    inc.push({ g: g, eff: eff, rows: rows, yrs: yrs, tgt: gTgt(g), lump: kind === 'lump' ? gLump(gap, roi, yrs * 12) : 0 });
+    if (ty > maxY) maxY = ty;
+  });
+  var noteSkip = (goals.length < gGoals.length ? (gGoals.length - goals.length) + ' goal(s) without a target date' : '');
+  if (skipped.length) noteSkip += (noteSkip ? ' and ' : '') + 'already-covered / past-due: ' + skipped.join(', ');
+  if (!inc.length) return gYBMsg('No goals with a future target date need a plan yet.');
+  var C = 'text-align:center;';
+  var td = function(v, extra) { return '<td style="' + G_TD + C + (extra || '') + '">' + v + '</td>'; };
+  var rl = gYBReal.on, rf = 1 + gYBReal.inf / 100;
+  var heads = kind === 'lump' ? ['Year', 'Lump Sum Needed', 'Growth', 'Balance', '% of target'] : ['Year', 'Monthly SIP', 'Yearly Outlay', 'Invested', 'Balance', '% of target'];
+  if (rl) heads.push('₹ Real');
+  var th = heads.map(function(h) { return '<th style="' + G_TH + C + '">' + h + '</th>'; }).join('');
+  var totTgt = inc.reduce(function(s, x) { return s + x.tgt; }, 0);
+  var totEff = inc.reduce(function(s, x) { return s + x.eff; }, 0);
+  var pct = function(v) { return (totTgt > 0 ? Math.min(v / totTgt * 100, 999) : 0).toFixed(1) + '%'; };
+  var realTd = function(v, n) { return rl ? td(gFmt(v / Math.pow(rf, n)), 'color:#94a3b8;') : ''; };
+  var now = '<tr style="background:rgba(108,99,255,0.12);">' + td('Today', 'color:#c4b5fd;font-weight:700;')
+    + (kind === 'lump' ? td('—') + td('—') : td('—') + td('—') + td(gFmt(totEff))) + td(gFmt(totEff), 'font-weight:600;') + td(pct(totEff)) + realTd(totEff, 0) + '</tr>';
+  var body = '', prevVal = totEff, sumSip1 = 0, totLump = 0, lumpShown = false;
+  inc.forEach(function(x) { totLump += x.lump; if (x.rows[0]) sumSip1 += x.rows[0].sip; });
+  for (var n = 1; n <= maxY - G_YB_START + 1; n++) {
+    var sip = 0, put = 0, val = 0;
+    inc.forEach(function(x) {
+      var r = x.rows[Math.min(n, x.rows.length) - 1];
+      if (n <= x.rows.length) sip += r.sip;
+      put += r.put; val += r.value;
+    });
+    var yr = G_YB_START + n - 1;
+    if (kind === 'lump') {
+      var growth = val - prevVal - (n === 1 ? totLump : 0); prevVal = val;
+      body += '<tr>' + td(yr, 'color:#94a3b8;') + td(n === 1 ? gFmt(totLump) : '—', n === 1 ? 'font-weight:600;' : '') + td(gFmt(growth)) + td(gFmt(val), 'font-weight:600;') + td(pct(val)) + realTd(val, n) + '</tr>';
+    } else {
+      var outlay = 0;
+      inc.forEach(function(x) { if (n <= x.rows.length) outlay += x.rows[n - 1].sip * 12; });
+      body += '<tr>' + td(yr, 'color:#94a3b8;') + td(gFmt(sip)) + td(gFmt(outlay), 'font-weight:600;') + td(gFmt(totEff + put)) + td(gFmt(val), 'font-weight:600;') + td(pct(val)) + realTd(val, n) + '</tr>';
+    }
+  }
+  var note = kind === 'lump'
+    ? 'Total lump sum needed on 1 Jan ' + G_YB_START + ': <b style="color:#e2e8f0;">' + gFmt(totLump) + '</b>'
+    : 'Starts ' + G_YB_START + ' at <b style="color:#e2e8f0;">' + gFmt(sumSip1) + '/mo</b> across all goals' + (kind === 'step' ? ', each stepping up yearly' : ', flat every year');
+  return '<div style="font-size:11px;color:#64748b;margin-bottom:8px;">' + note + ' · ' + inc.length + ' goal' + (inc.length > 1 ? 's' : '') + ' combined · ends ' + maxY + '</div>'
+    + '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;min-width:' + (rl ? 620 : 540) + 'px;"><thead><tr style="background:#1a2230;">' + th + '</tr></thead><tbody>' + now + body + '</tbody></table></div>'
+    + '<div style="font-size:10px;color:#475569;margin-top:6px;">Each goal uses its own return %' + (kind === 'step' ? ' and step-up %' : '') + '. Once a goal reaches its target year its SIP stops and its balance is held flat. Balance includes the ' + gFmt(totEff) + ' already invested.</div>'
+    + (noteSkip ? '<div style="font-size:10px;color:#475569;margin-top:4px;">Not included: ' + noteSkip + '.</div>' : '')
+    + (rl ? '<div style="font-size:10px;color:#475569;margin-top:4px;">₹ Real = balance in today\u2019s money at ' + gYBReal.inf + '% yearly inflation.</div>' : '');
+}
 function gYBChips(kind, fn) {
   return [['sip', 'Monthly SIP'], ['step', 'Step-up SIP'], ['lump', 'Lump Sum']].map(function(c) {
     var on = c[0] === kind;
@@ -813,11 +868,12 @@ function gOpenYB() {
     document.body.appendChild(m);
   }
   var dated = gGoals.filter(function(g){ return g.targetDate; });
-  if (!dated.find(function(g){ return g.id === gYBSel; })) gYBSel = (dated[0] || gGoals[0] || {}).id;
+  if (gYBSel !== 'total' && !dated.find(function(g){ return g.id === gYBSel; })) gYBSel = (dated[0] || gGoals[0] || {}).id;
   gPaintYB();
   m.style.display = 'flex';
 }
 function gCloseYB() { var m = document.getElementById('g-yb-modal'); if (m) m.style.display = 'none'; }
+function gYBPickTotal() { gYBSel = 'total'; gPaintYB(); }
 function gYBPickGoal(id) { gYBSel = id; gPaintYB(); }
 function gYBPickKind(kind) { gYBKind = kind; gPaintYB(); }
 function gPaintYB() {
@@ -826,16 +882,18 @@ function gPaintYB() {
   var g = gGoals.find(function(x){ return x.id === gYBSel; });
   var oldBox = m.firstElementChild, keepTop = oldBox ? oldBox.scrollTop : 0;
   var goalChips = gGoals.map(function(x) {
-    var on = x.id === gYBSel;
+    var on = x.id === gYBSel && gYBSel !== 'total';
     return '<button onclick="gYBPickGoal(' + x.id + ')" style="padding:5px 11px;border-radius:14px;font-size:11px;font-weight:600;cursor:pointer;font-family:\'Inter\',sans-serif;border:1px solid ' + (on ? 'rgba(0,212,170,0.6)' : '#26262e') + ';background:' + (on ? 'rgba(0,212,170,0.15)' : '#0f0f13') + ';color:' + (on ? '#00d4aa' : '#94a3b8') + ';">' + (x.icon || '🎯') + ' ' + x.name + '</button>';
   }).join('');
+  var isTot = gYBSel === 'total';
+  goalChips += '<button onclick="gYBPickTotal()" style="padding:5px 11px;border-radius:14px;font-size:11px;font-weight:600;cursor:pointer;font-family:\'Inter\',sans-serif;border:1px solid ' + (isTot ? 'rgba(0,212,170,0.6)' : '#26262e') + ';background:' + (isTot ? 'rgba(0,212,170,0.15)' : '#0f0f13') + ';color:' + (isTot ? '#00d4aa' : '#94a3b8') + ';">\u20B9 Total</button>';
   m.innerHTML = '<div style="background:linear-gradient(160deg,#1c1c24 0%,#131c30 100%);border:1px solid rgba(108,99,255,0.35);border-radius:18px;width:100%;max-width:760px;max-height:88dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:18px 18px 16px;box-shadow:0 24px 60px rgba(0,0,0,0.6);font-family:\'Inter\',sans-serif;color:#e2e8f0;">'
     + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">'
     + '<div style="font-size:16px;font-weight:700;">📆 Yearly Plan <span style="font-size:11px;font-weight:600;color:#64748b;">from ' + G_YB_START + '</span></div>'
     + '<button onclick="gCloseYB()" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:#94a3b8;cursor:pointer;font-size:16px;width:30px;height:30px;border-radius:8px;">&#x2715;</button></div>'
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">' + goalChips + '</div>'
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">' + gYBChips(gYBKind, 'gYBPickKind') + gYBBar() + '</div>'
-    + (g ? gYBTable(g, gYBKind) : gYBMsg('No goals yet.'))
+    + (isTot ? gYBTotalTable(gYBKind) : (g ? gYBTable(g, gYBKind) : gYBMsg('No goals yet.')))
     + '</div>';
   if (m.firstElementChild) m.firstElementChild.scrollTop = keepTop;
 }
