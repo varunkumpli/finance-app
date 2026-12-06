@@ -664,15 +664,21 @@ function gMonthsTo(startDate, targetDate) {
   return days > 0 ? Math.max(1, Math.round(days / 30.4375)) : 0;
 }
 
+// Inflation-adjusted (future) target: entered target is in today's money (real); grown at g.infl %/yr till the target date
+function gTgt(g) {
+  if (!g || !g.inflOn || !g.targetDate) return g.target;
+  var yrs = gMonthsTo(g.startDate, g.targetDate) / 12;
+  return g.target * Math.pow(1 + (g.infl != null ? g.infl : 6) / 100, yrs);
+}
 function gStatus(g) {
-  if(g.achieved||g.invested>=g.target) return {label:'✅ Achieved',color:'#22c55e',bg:'rgba(34,197,94,0.12)'};
+  if(g.achieved||g.invested>=gTgt(g)) return {label:'✅ Achieved',color:'#22c55e',bg:'rgba(34,197,94,0.12)'};
   if(!g.targetDate) return {label:'🔵 In Progress',color:'#38bdf8',bg:'rgba(56,189,248,0.12)'};
   const today=new Date(),tgt=new Date(g.targetDate);
   const st=new Date(g.startDate||g.createdAt||today);
   const totalD=(tgt-st)/86400000;
   const elD=Math.max(0,(today-st)/86400000);
   const tp=totalD>0?(elD/totalD)*100:0;
-  const mp=g.target>0?(g.invested/g.target)*100:0;
+  const mp=gTgt(g)>0?(g.invested/gTgt(g))*100:0;
   if(mp>=tp-5) return {label:'✅ On Track',color:'#22c55e',bg:'rgba(34,197,94,0.12)'};
   if(mp>=tp-20) return {label:'⚠️ At Risk',color:'#f59e0b',bg:'rgba(245,158,11,0.12)'};
   return {label:'🔴 Behind',color:'#ef4444',bg:'rgba(239,68,68,0.12)'};
@@ -748,7 +754,7 @@ function gYBTable(g, kind) {
   if (!g.targetDate) return gYBMsg('Add a target date to this goal to see its year-by-year plan.');
   var ty = new Date(g.targetDate).getFullYear(), yrs = ty - G_YB_START + 1;
   if (yrs < 1) return gYBMsg('Target year must be ' + G_YB_START + ' or later.');
-  var eff = gEffInvested(g), gap = Math.max(g.target - eff, 0);
+  var eff = gEffInvested(g), gap = Math.max(gTgt(g) - eff, 0);
   if (gap <= 0) return gYBMsg('✅ This goal is already covered by what you have invested.');
   var roi = g.roi || 12, su = g.stepup != null ? g.stepup : 10;
   var rows = gPlanRows(kind, gap, eff, roi, yrs * 12, su, new Date(G_YB_START, 0, 1));
@@ -758,7 +764,7 @@ function gYBTable(g, kind) {
   if (rl) heads.push('₹ Real');
   var realTd = function(v, n) { return rl ? td(gFmt(v / Math.pow(rf, n)), 'color:#94a3b8;') : ''; };
   var th = heads.map(function(h) { return '<th style="' + G_TH + C + '">' + h + '</th>'; }).join('');
-  var pct = function(v) { return (g.target > 0 ? Math.min(v / g.target * 100, 999) : 0).toFixed(1) + '%'; };
+  var pct = function(v) { return (gTgt(g) > 0 ? Math.min(v / gTgt(g) * 100, 999) : 0).toFixed(1) + '%'; };
   var td = function(v, extra) { return '<td style="' + G_TD + C + (extra || '') + '">' + v + '</td>'; };
   var now = '<tr style="background:rgba(108,99,255,0.12);">' + td('Today', 'color:#c4b5fd;font-weight:700;')
     + (kind === 'lump' ? td('—') + td('—') : td('—') + td(gFmt(eff))) + td(gFmt(eff), 'font-weight:600;') + td(pct(eff)) + realTd(eff, 0) + '</tr>';
@@ -868,14 +874,14 @@ function renderGoals() {
   } catch(e) {}
 
   // Compute effective invested (manual + linked fund value) per goal
-  const tt = gGoals.reduce((s, g) => s + g.target, 0);
+  const tt = gGoals.reduce((s, g) => s + gTgt(g), 0);
   const tiEffective = gGoals.reduce(function(s, g) {
     var linkedVal = (g.linkedFunds || []).reduce(function(sv, code) { return sv + (allFundData[code] || 0); }, 0);
     return s + g.invested + linkedVal;
   }, 0);
   const ach = gGoals.filter(function(g) {
     var linkedVal = (g.linkedFunds || []).reduce(function(sv, code) { return sv + (allFundData[code] || 0); }, 0);
-    return g.achieved || (g.invested + linkedVal) >= g.target;
+    return g.achieved || (g.invested + linkedVal) >= gTgt(g);
   }).length;
   const op = tt > 0 ? (tiEffective / tt * 100).toFixed(1) : 0;
 
@@ -896,7 +902,7 @@ function renderGoals() {
   grid.innerHTML = gGoals.map(function(g) {
     var linkedValue = (g.linkedFunds || []).reduce(function(s, code) { return s + (allFundData[code] || 0); }, 0);
     var effectiveInvested = g.invested + linkedValue;
-    const pct = g.target > 0 ? Math.min((effectiveInvested / g.target) * 100, 100) : 0;
+    const pct = gTgt(g) > 0 ? Math.min((effectiveInvested / gTgt(g)) * 100, 100) : 0;
     const color = g.color || '#6c63ff';
     const status = gStatus(g);
     const linkedCount = (g.linkedFunds || []).length;
@@ -949,10 +955,11 @@ function openGoalDetail(id) {
 
   // Effective progress = manual invested + live linked fund value
   const effectiveInvested = g.invested + totalLinkedValue;
-  const pct = g.target > 0 ? Math.min((effectiveInvested / g.target) * 100, 100) : 0;
-  const sf = Math.max(g.target - effectiveInvested, 0);
+  const pct = gTgt(g) > 0 ? Math.min((effectiveInvested / gTgt(g)) * 100, 100) : 0;
+  const sf = Math.max(gTgt(g) - effectiveInvested, 0);
 
-  rows += row('🎯', 'Target', gFmt(g.target));
+  rows += row('🎯', 'Target', gFmt(gTgt(g)));
+  if (g.inflOn && g.targetDate) rows += row('📉', '₹ Real', gFmt(g.target) + ' · ' + (g.infl != null ? g.infl : 6) + '%/yr', '#94a3b8');
   if (gStartOf(g)) rows += row('🚩', 'Start Date', gDShort(gStartOf(g)));
   if (!g.targetDate) rows += row('📆', 'Target Date', 'Not set', '#64748b');
   rows += row('💼', 'Invested', gFmt(effectiveInvested), '#00d4aa');
@@ -1066,7 +1073,36 @@ function selectGColor(c){
   document.getElementById('g-color').value=c;
   document.getElementById('g-preview-bar').style.background=c;
 }
+function gInflOn(){var e=document.getElementById('g-infl-on');return !!e&&e.value==='1';}
+function gInflVal(){var v=parseFloat(document.getElementById('g-infl').value);return isFinite(v)&&v>=0?v:0;}
+function gFormTgt(){
+  var t=Math.max(0,gNum('g-target'));
+  if(!gInflOn()) return t;
+  var td=document.getElementById('g-date').value;
+  if(!td) return t;
+  return t*Math.pow(1+gInflVal()/100,gMonthsTo(document.getElementById('g-startdate').value,td)/12);
+}
+function gSetInfl(on,val){
+  document.getElementById('g-infl-on').value=on?'1':'0';
+  document.getElementById('g-infl').value=(val!=null?val:6);
+  gInflUpdate();
+}
+function gInflToggle(){gSetInfl(!gInflOn(),document.getElementById('g-infl').value===''?6:document.getElementById('g-infl').value);updateGoalPreview();}
+function gInflUpdate(){
+  var on=gInflOn(),chip=document.getElementById('g-infl-chip');
+  if(!chip) return;
+  chip.setAttribute('aria-checked',on?'true':'false');
+  chip.classList.toggle('on',on);
+  document.getElementById('g-infl-box').style.display=on?'block':'none';
+  if(!on) return;
+  var t=Math.max(0,gNum('g-target')),td=document.getElementById('g-date').value;
+  var yrs=td?gMonthsTo(document.getElementById('g-startdate').value,td)/12:0;
+  document.getElementById('g-infl-real').textContent=gFmt(t);
+  document.getElementById('g-infl-fut').textContent=gFmt(gFormTgt());
+  document.getElementById('g-infl-note').textContent=td?(gInflVal()+'% for '+(Math.round(yrs*10)/10)+' yrs (till target date)'):'Add a target date to see ₹ Future';
+}
 function updateGoalPreview(){
+  gInflUpdate();
   const t=Math.max(0,gNum('g-target'));
   const inv=Math.max(0,gNum('g-invested'));
   const prev=document.getElementById('g-preview');
@@ -1105,7 +1141,8 @@ function gGetLinkedFundsValue() {
 
 // Recalculate and update the preview bar + SIP suggestions based on linked fund values
 function gUpdateLinkedCalc() {
-  var target = Math.max(0, gNum('g-target'));
+  gInflUpdate();
+  var target = gFormTgt();
   var manualInvested = Math.max(0, gNum('g-invested'));
   var linkedValue = gGetLinkedFundsValue();
   var effectiveInvested = manualInvested + linkedValue;
@@ -1231,6 +1268,7 @@ function openGoalModal(id){
   document.getElementById('g-roi').value='12';
   document.getElementById('g-stepup').value='10';
   document.getElementById('g-notes').value='';
+  gSetInfl(false,6);
   document.getElementById('g-preview').style.display='none';
   selectGIcon('🎯');
   selectGColor('#6c63ff');
@@ -1243,6 +1281,7 @@ function openGoalModal(id){
     document.getElementById('g-modal-title').textContent='Edit Goal';
     document.getElementById('g-name').value=g.name;
     gSetAmt('g-target',g.target);
+    gSetInfl(!!g.inflOn,g.infl!=null?g.infl:6);
     gSetAmt('g-invested',g.invested);
     document.getElementById('g-startdate').value=g.startDate||(g.createdAt?new Date(g.createdAt).toISOString().slice(0,10):'');
     document.getElementById('g-date').value=g.targetDate||'';
@@ -1273,7 +1312,7 @@ function saveGoal(){
   if(!name){alert('Please enter a goal name');return;}
   if(!target||target<=0){alert('Please enter a valid target amount');return;}
   if(startDate&&targetDate&&targetDate<=startDate){alert('Target date must be after the start date');return;}
-  var obj={id:editId?parseInt(editId):Date.now(),name:name,target:target,invested:invested,startDate:startDate,targetDate:targetDate,roi:roi,stepup:stepup,icon:icon,color:color,notes:notes,linkedFunds:linkedFunds,achieved:editId?(gGoals.find(function(g){return g.id==editId;})||{}).achieved||false:false,createdAt:editId?(gGoals.find(function(g){return g.id==editId;})||{}).createdAt||Date.now():Date.now()};
+  var obj={id:editId?parseInt(editId):Date.now(),name:name,target:target,inflOn:gInflOn(),infl:gInflVal(),invested:invested,startDate:startDate,targetDate:targetDate,roi:roi,stepup:stepup,icon:icon,color:color,notes:notes,linkedFunds:linkedFunds,achieved:editId?(gGoals.find(function(g){return g.id==editId;})||{}).achieved||false:false,createdAt:editId?(gGoals.find(function(g){return g.id==editId;})||{}).createdAt||Date.now():Date.now()};
   if(editId){var idx=gGoals.findIndex(function(g){return g.id==editId;});if(idx!==-1)gGoals[idx]=obj;}
   else{gGoals.push(obj);}
   gSave();closeGoalModal();renderGoals();
@@ -7400,7 +7439,14 @@ function drawAllocDonut() {
     const fnd = document.getElementById('cap-kpi-funds');
     if (eq)  eq.textContent  = eqPct + '%';
     if (dbt) dbt.textContent = dPct  + '%';
-    if (fnd) fnd.textContent = holdings.length;
+    if (fnd) {
+      const _net = {};
+      holdings.forEach(h => {
+        const u = Math.abs(h.units || 0);
+        _net[h.schemeCode] = (_net[h.schemeCode] || 0) + (h.type === 'Sell' ? -u : (h.units || 0));
+      });
+      fnd.textContent = Object.keys(_net).filter(c => _net[c] > 0.0001).length;
+    }
   })();
 
   // ── Click / hover tooltip (idempotent bind) ───────────────────────────────
@@ -15659,10 +15705,12 @@ ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.c
         <input type="hidden" id="g-icon" value="">
       </div>
       <input type="hidden" id="g-color" value="#6c63ff">
+      <input type="hidden" id="g-infl-on" value="0">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
         <div style="grid-column:1/-1;"><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Goal Name</div><input type="text" id="g-name" placeholder="e.g. Dream Home..." style="width:100%;padding:9px 12px;background:#18181f;border:1px solid rgba(108,99,255,0.25);border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;"></div>
-        <div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Target Amount (Rs)</div><input type="text" inputmode="numeric" id="g-target" autocomplete="off" placeholder="e.g. 50,00,000" oninput="gFmtInput(this);updateGoalPreview()" style="width:100%;padding:9px 12px;background:#18181f;border:1px solid rgba(108,99,255,0.25);border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;"></div>
+        <div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;white-space:nowrap;">Target Amount (Rs)</span><span id="g-infl-chip" class="yb-tgl" role="switch" aria-checked="false" tabindex="0" onclick="gInflToggle()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();gInflToggle();}"><span>Inflation</span><i class="sw"></i></span></div><input type="text" inputmode="numeric" id="g-target" autocomplete="off" placeholder="e.g. 50,00,000" oninput="gFmtInput(this);updateGoalPreview()" style="width:100%;padding:9px 12px;background:#18181f;border:1px solid rgba(108,99,255,0.25);border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;"></div>
         <div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Already Invested (Rs)</div><input type="text" inputmode="numeric" id="g-invested" autocomplete="off" placeholder="e.g. 5,00,000" oninput="gFmtInput(this);updateGoalPreview()" style="width:100%;padding:9px 12px;background:#18181f;border:1px solid rgba(108,99,255,0.25);border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;"></div>
+        <div id="g-infl-box" style="display:none;grid-column:1/-1;background:#0a0a12;border:1px solid rgba(108,99,255,0.2);border-radius:10px;padding:10px 12px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;"><span style="font-size:12px;color:#94a3b8;">Inflation (%/yr)</span><input type="number" id="g-infl" value="6" step="0.5" min="0" oninput="updateGoalPreview()" style="width:80px;padding:5px 8px;background:#18181f;border:1px solid rgba(108,99,255,0.25);border-radius:10px;color:#e2e8f0;text-align:right;font-size:13px;font-family:'Inter',sans-serif;outline:none;"></div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><div><div style="font-size:11px;color:#64748b;">₹ Real</div><div id="g-infl-real" style="font-size:15px;font-weight:600;color:#e2e8f0;">0</div></div><div style="color:#6c63ff;font-size:16px;">→</div><div style="text-align:right;"><div style="font-size:11px;color:#64748b;">₹ Future</div><div id="g-infl-fut" style="font-size:18px;font-weight:700;color:#a5b4fc;">0</div></div></div><div id="g-infl-note" style="font-size:11px;color:#64748b;margin-top:6px;"></div></div>
         <div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Start Date</div><input type="date" id="g-startdate" onchange="gUpdateLinkedCalc()" style="width:100%;padding:9px 12px;background:#18181f;border:1px solid rgba(108,99,255,0.25);border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;color-scheme:dark;"></div><div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Target Date</div><input type="date" id="g-date" onchange="gUpdateLinkedCalc()" style="width:100%;padding:9px 12px;background:#18181f;border:1px solid rgba(108,99,255,0.25);border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;color-scheme:dark;"></div>
         <div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Expected Return (%)</div><input type="number" id="g-roi" value="12" step="0.5" oninput="gUpdateLinkedCalc()" style="width:100%;padding:9px 12px;background:#18181f;border:1px solid rgba(108,99,255,0.25);border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;"></div><div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">SIP Step-up / yr (%)</div><input type="number" id="g-stepup" value="10" step="1" min="0" max="50" oninput="gUpdateLinkedCalc()" style="width:100%;padding:9px 12px;background:#18181f;border:1px solid rgba(108,99,255,0.25);border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;"></div>
         <div style="grid-column:1/-1;"><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Notes (optional)</div><input type="text" id="g-notes" placeholder="Any notes..." style="width:100%;padding:9px 12px;background:#18181f;border:1px solid rgba(108,99,255,0.25);border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;"></div>
