@@ -234,13 +234,26 @@ html.has-acct .nav-acct{display:flex}
 .ac-btn.back{background:#12121f;border:1px solid #26263a;color:#e2e8f0;padding:8px 12px;margin:0}
 .ac-pw{display:flex;align-items:center;gap:6px;font-size:12px;color:#9090b0;cursor:pointer}
 .ac-pw input{width:auto!important;margin:0}
+.ac-sec{font-size:12px;color:#70708a;margin:0 0 6px 2px}
+.ac-list{border:1px solid #1e1e2e;border-radius:14px;overflow:hidden;background:#0d0d14;margin-bottom:16px}
+.ac-rw{display:flex;align-items:center;gap:12px;padding:13px 14px;border-top:1px solid #1e1e2e;cursor:pointer}
+.ac-rw:first-child{border-top:none}
+.ac-rw:hover{background:#12121f}
+.ac-ic{width:34px;height:34px;border-radius:9px;background:#12121f;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.ac-lb{flex:1;min-width:0}
+.ac-t{font-size:14px;font-weight:600}
+.ac-v{font-size:12px;color:#70708a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-chev{color:#475569;font-size:18px}
+.ac-prof{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+.ac-av{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#6c63ff,#ff6b9d);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:#fff;flex-shrink:0}
+.ac-card.ac-d{max-width:420px;border:none;background:none;padding:0}
 .ac-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 @media (max-width:700px){
   #page-account{height:100%!important;padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;-webkit-overflow-scrolling:touch}
   #page-account input{font-size:16px!important}
 }
-#em-msg,#pin-msg{font-size:11px;color:#ff6b6b;min-height:14px;margin-bottom:2px;line-height:1.4}
-#em-msg.ok,#pin-msg.ok{color:#00d4aa}
+#em-msg,#un-msg,#pin-msg{font-size:11px;color:#ff6b6b;min-height:14px;margin-bottom:2px;line-height:1.4}
+#em-msg.ok,#un-msg.ok,#pin-msg.ok{color:#00d4aa}
 #pin-overlay{display:none;position:fixed;inset:0;z-index:2147483001;background:#0a0a0f;align-items:center;justify-content:center;padding:20px;font-family:'Inter',sans-serif}
 #pin-card{width:100%;max-width:320px;background:#0d0d14;border:1px solid #1e1e2e;border-radius:16px;padding:28px 24px;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 #pin-card .a-logo{font-size:20px;font-weight:700;background:linear-gradient(135deg,#6c63ff,#ff6b9d);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
@@ -521,7 +534,7 @@ window.__changePw=function(){
   .then(function(j){return authReq(IDT+'update?key='+FIREBASE_API_KEY,{idToken:j.idToken,password:nw,returnSecureToken:true});})
   .then(function(j){
     session.idToken=j.idToken;session.refreshToken=j.refreshToken;saveSession(session);
-    m.className='ok';m.textContent='Password changed ✓';setTimeout(function(){__pwForm(false);},1800);
+    m.className='ok';m.textContent='Password changed ✓';setTimeout(function(){__pwForm();__acctList();},1500);
   }).catch(function(e){
     m.textContent=(e&&e.http)?(e.message==='Incorrect username or password.'?'Your current password is incorrect.':e.message):'Could not reach the server. Check your connection.';
   }).then(function(){b.disabled=false;});
@@ -537,7 +550,7 @@ window.__openAccount=function(){
   if(gp)gp.style.display='none';
   pg.style.display='block';pg.scrollTop=0;window.__acctOpen=true;
   var n=document.querySelector('.nav-acct');if(n)n.classList.add('on');
-  window.__emForm();window.__pwForm();window.__pinForm(false);setEm();setStatus(lastStatus);
+  window.__acctList();window.__emForm();window.__pwForm();window.__pinForm(false);setEm();pinRefresh();setStatus(lastStatus);
 };
 window.__closeAccount=function(){
   var pg=$('page-account');if(!window.__acctOpen||!pg)return;
@@ -547,7 +560,19 @@ window.__closeAccount=function(){
   if(prevView.frame){var f=$('frame-'+prevView.frame);if(f)f.classList.add('active');}
 };
 window.__acctToggle=function(){if(window.__acctOpen)window.__closeAccount();else window.__openAccount();};
-document.addEventListener('keydown',function(e){if(e.key==='Escape'&&window.__acctOpen&&!locked)window.__closeAccount();});
+var acctView=null,VT={email:'Email',user:'Username',pw:'Password',pin:'PIN login',out:'Sign out'};
+window.__acctView=function(k){
+  ['email','user','pw','pin','out'].forEach(function(x){var e=$('v-'+x);if(e)e.style.display=x===k?'flex':'none';});
+  $('ac-list').style.display='none';$('ac-detail').style.display='block';$('ac-title').textContent=VT[k];
+  window.__emForm();window.__pwForm();window.__pinForm(k==='pin');
+  acctView=k;var pg=$('page-account');if(pg)pg.scrollTop=0;
+};
+window.__acctList=function(){
+  var l=$('ac-list'),d=$('ac-detail');if(!l||!d)return;
+  d.style.display='none';l.style.display='block';$('ac-title').textContent='Account';acctView=null;
+};
+window.__acctBack=function(){if(acctView)window.__acctList();else window.__closeAccount();};
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&window.__acctOpen&&!locked)window.__acctBack();});
 window.__logout=function(){
   var finish=function(){
     var m=getMeta(),unsynced=hashOf(snapshot())!==m.hash&&hasData(snapshot());
@@ -558,26 +583,37 @@ window.__logout=function(){
 };
 /* ---------- Account: username + reset email ---------- */
 function setEm(){
-  var a=$('acct-email'),b=$('acct-email-nav'),n=sessUser(),real=session&&!isFake(session.email)&&session.email;
-  if(a){a.style.whiteSpace='pre-line';a.textContent=n+(real&&real!==n?'\n'+real:'');}
+  var b=$('acct-email-nav'),n=sessUser(),real=session&&!isFake(session.email)&&session.email;
   if(b)b.textContent=n||'Account';
+  function T(id,v){var e=$(id);if(e)e.textContent=v;}
+  T('ac-name',n);T('ac-mail',real||'No email set');
+  T('ac-av',(n||'?').replace(/[^a-z0-9]/gi,'').slice(0,2).toUpperCase()||'?');
+  T('row-email',real||'Not set');T('row-user',n);
+  var c=$('em-cur');if(c){c.textContent=real||'No email set. Add one to reset a forgotten password.';c.style.color=real?'#e2e8f0':'#f0b429';}
+  T('un-cur',n);
 }
 window.__emForm=function(){
-  var u=$('em-user'),e=$('em-new'),w=$('em-pw'),m=$('em-msg');if(!u)return;
-  u.value=sessUser();e.value=(session&&!isFake(session.email))?session.email:'';w.value='';m.textContent='';m.className='';
+  var u=$('em-user'),e=$('em-new');if(!u)return;
+  u.value=sessUser();e.value='';$('em-pw').value='';$('un-pw').value='';
+  ['em-msg','un-msg'].forEach(function(i){var m=$(i);m.textContent='';m.className='';});
+  setEm();
 };
-window.__changeEmail=function(){
-  var nn=($('em-user').value||'').trim().toLowerCase(),nm=($('em-new').value||'').trim().toLowerCase(),pw=$('em-pw').value,m=$('em-msg'),b=$('em-save');
+window.__changeEmail=function(mode){
+  mode=mode==='name'?'name':'mail';
   var curName=sessUser(),curMail=(session.email||'').toLowerCase();
+  var nn=mode==='name'?($('em-user').value||'').trim().toLowerCase():curName;
+  var nm=mode==='mail'?($('em-new').value||'').trim().toLowerCase():'';
+  var pw=$(mode==='name'?'un-pw':'em-pw').value,m=$(mode==='name'?'un-msg':'em-msg'),b=$(mode==='name'?'un-save':'em-save');
   m.className='';m.textContent='';
-  if(!UNAME.test(nn)){m.textContent='Username: 3-30 letters, numbers, . _ -';return;}
+  if(mode==='name'&&!UNAME.test(nn)){m.textContent='Username: 3-30 letters, numbers, . _ -';return;}
+  if(mode==='mail'&&!nm){m.textContent='Enter the new email address.';return;}
   if(nm&&(!EMAILRE.test(nm)||isFake(nm))){m.textContent='Enter a valid email address.';return;}
   var chName=nn!==curName,chMail=!!nm&&nm!==curMail;
-  if(!chName&&!chMail){m.textContent='Nothing to change.';return;}
-  if(chName&&isFake(curMail)&&!chMail){m.textContent='Add a reset email too, so the new username can be linked to it.';return;}
+  if(!chName&&!chMail){m.textContent=mode==='name'?'That is already your username.':'That is already your email.';return;}
+  if(chName&&isFake(curMail)&&!chMail){m.textContent='Add an email in the Email card first, so the new username can be linked to it.';return;}
   if(!pw){m.textContent='Enter your current password to confirm.';return;}
   b.disabled=true;
-  var pending=false,doName=chName||(!session.username&&chMail);
+  var pending=false,doName=chName||(!session.username&&chMail&&UNAME.test(nn));
   authReq(IDT+'signInWithPassword'+KEYQ,{email:session.email,password:pw,returnSecureToken:true}).then(function(j){
     var tok=j.idToken,rt=j.refreshToken,uid=j.localId,actual=j.email||session.email;
     return (chName?mapGet(nn).then(function(x){if(x&&x.uid&&x.uid!==uid)throw httpErr('That username is already taken.');}):Promise.resolve())
@@ -599,7 +635,7 @@ window.__changeEmail=function(){
     }).then(function(){
       m.className='ok';
       m.textContent=pending?'Verification link sent to '+nm+'. Open it to finish'+(chName&&!doName?' — then change the username.':'.'):'Saved ✓';
-      if(!pending)setTimeout(function(){__emForm(false);},2000);
+      if(!pending)setTimeout(function(){__emForm();__acctList();},1500);
     });
   }).catch(function(e){
     m.textContent=(e&&e.http)?(e.message==='Incorrect username or password.'?'Your current password is incorrect.':e.message):'Could not reach the server. Check your connection.';
@@ -627,6 +663,7 @@ function pinRefresh(){
   if(o)o.textContent=has?'Change PIN':'Set PIN';
   if(l)l.style.display=has?'':'none';
   if(r)r.style.display=has?'':'none';
+  var rp=$('row-pin');if(rp)rp.textContent=has?'On. Locks after 5 minutes':'Off';
   if(t)t.textContent=has?'PIN is on. The app locks after 5 minutes in the background.':'Unlock this device faster with a 4-6 digit PIN. Your password stays the main login.';
 }
 window.__pinForm=function(open,mode){
@@ -648,7 +685,7 @@ window.__pinSave=function(){
   b.disabled=true;
   var chk=rec?pinHash(cur,rec.s).then(function(h){if(h!==rec.h)throw new Error('Current PIN is incorrect.');}):Promise.resolve();
   chk.then(function(){var salt=pinRnd();return pinHash(a,salt).then(function(h){savePin({u:session.user_id,s:salt,h:h,l:a.length,f:0,t:0});});})
-  .then(function(){m.className='ok';m.textContent='PIN saved ✓';pinRefresh();setTimeout(function(){__pinForm(false);},1200);})
+  .then(function(){m.className='ok';m.textContent='PIN saved ✓';pinRefresh();setTimeout(function(){__pinForm(false);__acctList();},1200);})
   .catch(function(e){m.textContent=(e&&e.message)||'Could not save the PIN.';})
   .then(function(){b.disabled=false;});
 };
@@ -659,7 +696,7 @@ window.__pinRemove=function(){
   if(!cur){m.textContent='Enter your current PIN to remove it.';return;}
   pinHash(cur,rec.s).then(function(h){
     if(h!==rec.h){m.textContent='Current PIN is incorrect.';return;}
-    rm('suite_pin');pinRefresh();m.className='ok';m.textContent='PIN removed ✓';setTimeout(function(){__pinForm(false);},1200);
+    rm('suite_pin');pinRefresh();m.className='ok';m.textContent='PIN removed ✓';setTimeout(function(){__pinForm(false);__acctList();},1200);
   });
 };
 function showLock(){
@@ -831,30 +868,60 @@ document.addEventListener('click',function(e){var p=$('acct-pop');if(p&&p.classL
 <div id="page-account">
   <div class="ac-wrap">
     <div class="ac-head">
-      <button type="button" class="ac-btn back" onclick="__closeAccount()" aria-label="Back">&#8592; Back</button>
-      <div class="ac-ttl">
-        <div class="ac-title">Account</div>
-        <div id="acct-email"></div>
-      </div>
-      <div id="acct-status"></div>
+      <button type="button" class="ac-btn back" onclick="__acctBack()" aria-label="Back">&#8592;</button>
+      <div class="ac-ttl"><div class="ac-title" id="ac-title">Account</div></div>
     </div>
 
-    <div class="ac-grid">
-      <div class="ac-card">
-        <h3>Username and email</h3>
-        <label for="em-user">Username</label>
-        <input id="em-user" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
-        <label for="em-new">Email</label>
+    <div id="ac-list">
+      <div class="ac-prof">
+        <div class="ac-av" id="ac-av">?</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:clamp(17px,4.5vw,20px);font-weight:700" id="ac-name"></div>
+          <div style="font-size:13px;color:#64748b;word-break:break-all" id="ac-mail"></div>
+        </div>
+        <div id="acct-status"></div>
+      </div>
+
+      <div class="ac-sec">Sign-in and recovery</div>
+      <div class="ac-list">
+        <div class="ac-rw" onclick="__acctView('email')"><div class="ac-ic">&#9993;&#65039;</div><div class="ac-lb"><div class="ac-t">Email</div><div class="ac-v" id="row-email"></div></div><div class="ac-chev">&#8250;</div></div>
+        <div class="ac-rw" onclick="__acctView('user')"><div class="ac-ic">&#128100;</div><div class="ac-lb"><div class="ac-t">Username</div><div class="ac-v" id="row-user"></div></div><div class="ac-chev">&#8250;</div></div>
+        <div class="ac-rw" onclick="__acctView('pw')"><div class="ac-ic">&#128273;</div><div class="ac-lb"><div class="ac-t">Password</div><div class="ac-v">Change your password</div></div><div class="ac-chev">&#8250;</div></div>
+      </div>
+
+      <div class="ac-sec">This device</div>
+      <div class="ac-list">
+        <div class="ac-rw" onclick="__acctView('pin')"><div class="ac-ic">&#128274;</div><div class="ac-lb"><div class="ac-t">PIN login</div><div class="ac-v" id="row-pin"></div></div><div class="ac-chev">&#8250;</div></div>
+        <div class="ac-rw" onclick="__acctView('out')"><div class="ac-ic">&#8618;</div><div class="ac-lb"><div class="ac-t" style="color:#ff6b6b">Sign out</div><div class="ac-v">Removes local data from this device</div></div></div>
+      </div>
+    </div>
+
+    <div id="ac-detail" style="display:none">
+      <div class="ac-card ac-d" id="v-email" style="display:none">
+        <label>Current email</label>
+        <div id="em-cur" style="font-size:14px;word-break:break-all"></div>
+        <label for="em-new">New email</label>
         <input id="em-new" type="email" placeholder="name@company.com" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false">
         <div class="ac-hint">Only used to send password reset links.</div>
         <label for="em-pw">Current password</label>
         <input id="em-pw" type="password" autocomplete="current-password">
         <div id="em-msg"></div>
-        <button type="button" class="ac-btn" id="em-save" onclick="__changeEmail()">Save changes</button>
+        <button type="button" class="ac-btn" id="em-save" onclick="__changeEmail('mail')">Update email</button>
       </div>
 
-      <div class="ac-card">
-        <h3>Password</h3>
+      <div class="ac-card ac-d" id="v-user" style="display:none">
+        <label>Current username</label>
+        <div id="un-cur" style="font-size:14px;word-break:break-all"></div>
+        <label for="em-user">New username</label>
+        <input id="em-user" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+        <div class="ac-hint">What you type to sign in.</div>
+        <label for="un-pw">Current password</label>
+        <input id="un-pw" type="password" autocomplete="current-password">
+        <div id="un-msg"></div>
+        <button type="button" class="ac-btn" id="un-save" onclick="__changeEmail('name')">Update username</button>
+      </div>
+
+      <div class="ac-card ac-d" id="v-pw" style="display:none">
         <label for="pw-cur">Current password</label>
         <input id="pw-cur" type="password" autocomplete="current-password">
         <label for="pw-new">New password</label>
@@ -865,36 +932,31 @@ document.addEventListener('click',function(e){var p=$('acct-pop');if(p&&p.classL
         <div id="pw-msg"></div>
         <button type="button" class="ac-btn" id="pw-save" onclick="__changePw()">Update password</button>
       </div>
-    </div>
 
-    <div class="ac-card full">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-        <div>
-          <h3>PIN login</h3>
-          <div class="ac-hint" id="pin-state"></div>
-        </div>
-        <div class="ac-row" id="pin-actions">
+      <div class="ac-card ac-d" id="v-pin" style="display:none">
+        <div class="ac-hint" id="pin-state" style="font-size:13px;margin-bottom:6px"></div>
+        <div class="ac-row" id="pin-actions" style="margin-bottom:8px">
           <button type="button" class="ac-btn sec" id="pin-lock" onclick="__pinLock()">Lock now</button>
-          <button type="button" class="ac-btn sec" id="pin-open" onclick="__pinForm(true)">Set PIN</button>
+          <button type="button" class="ac-btn sec" id="pin-open" onclick="__pinForm(true)" style="display:none">Set PIN</button>
           <button type="button" class="ac-btn sec" id="pin-rm-open" onclick="__pinForm(true,'remove')">Remove PIN</button>
         </div>
-      </div>
-      <div id="pin-form" style="display:none;flex-direction:column;gap:8px;max-width:320px;margin-top:8px">
-        <input id="pin-cur" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Current PIN">
-        <input id="pin-new" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="New PIN (4-6 digits)">
-        <input id="pin-new2" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Confirm PIN">
-        <div id="pin-msg"></div>
-        <div class="ac-row">
-          <button type="button" class="ac-btn" id="pin-save" onclick="__pinSave()">Save PIN</button>
-          <button type="button" class="ac-btn" id="pin-rm" onclick="__pinRemove()" style="display:none">Remove PIN</button>
-          <button type="button" class="ac-btn sec" onclick="__pinForm(false)">Cancel</button>
+        <div id="pin-form" style="display:none;flex-direction:column;gap:8px">
+          <input id="pin-cur" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Current PIN">
+          <input id="pin-new" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="New PIN (4-6 digits)">
+          <input id="pin-new2" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Confirm PIN">
+          <div id="pin-msg"></div>
+          <div class="ac-row">
+            <button type="button" class="ac-btn" id="pin-save" onclick="__pinSave()">Save PIN</button>
+            <button type="button" class="ac-btn" id="pin-rm" onclick="__pinRemove()" style="display:none">Remove PIN</button>
+            <button type="button" class="ac-btn sec" onclick="__acctList()">Cancel</button>
+          </div>
         </div>
       </div>
-    </div>
 
-    <div class="ac-foot">
-      <span class="ac-hint">Signing out removes this device's local data. Your cloud data stays.</span>
-      <button type="button" class="ac-btn danger" onclick="__logout()">Sign out</button>
+      <div class="ac-card ac-d" id="v-out" style="display:none">
+        <div class="ac-hint" style="font-size:13px;margin-bottom:6px">Signing out removes this device's local data. Your cloud data stays.</div>
+        <button type="button" class="ac-btn danger" onclick="__logout()">Sign out</button>
+      </div>
     </div>
   </div>
 </div>
