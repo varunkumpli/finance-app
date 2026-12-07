@@ -188,6 +188,11 @@
 #auth-card button:disabled{opacity:.6;cursor:default}
 #a-msg{font-size:12px;min-height:16px;color:#ff6b6b}
 #a-msg.ok{color:#00d4aa}
+.eyewrap{position:relative;display:flex;width:100%}
+.eyewrap:has(>input[style*="none"]){display:none!important}
+.eyewrap>input{flex:1;min-width:0;width:100%!important;box-sizing:border-box;padding-right:62px!important}
+#pin-card .eyewrap>input{padding-left:62px!important}
+.eyewrap>button.eye-btn{position:absolute!important;right:4px;top:50%;transform:translateY(-50%);width:auto!important;background:none!important;border:none!important;color:#9a92ff!important;padding:8px 10px!important;font-size:12px!important;font-weight:600;font-family:inherit;border-radius:8px;cursor:pointer;margin:0!important;align-self:auto!important}
 .a-pw{position:relative;display:flex}.a-pw input{flex:1;min-width:0;padding-right:66px}#auth-card .a-pw button{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:none;color:#9a92ff;padding:8px 10px;font-size:12px;font-weight:600;border-radius:8px}
 #acct-pop{width:250px}
 #acct-pop button{margin-top:6px}
@@ -258,6 +263,7 @@ html.has-acct .nav-acct{display:flex}
 #pin-card{width:100%;max-width:320px;background:#0d0d14;border:1px solid #1e1e2e;border-radius:16px;padding:28px 24px;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 #pin-card .a-logo{font-size:20px;font-weight:700;background:linear-gradient(135deg,#6c63ff,#ff6b9d);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
 #pin-card .a-sub{font-size:13px;color:#70708a}
+#pin-user{font-size:14px;font-weight:600;color:#e2e8f0;word-break:break-all;margin-top:-4px}
 #pin-card input{background:#12121f;border:1px solid #26263a;border-radius:10px;padding:12px 14px;color:#e2e8f0;font-size:22px;font-family:inherit;outline:none;text-align:center;letter-spacing:10px}
 #pin-card input:focus{border-color:#6c63ff}
 #pin-card button{background:linear-gradient(135deg,#6c63ff,#8a63ff);border:none;border-radius:10px;padding:12px;color:#fff;font-weight:600;font-size:14px;font-family:inherit;cursor:pointer}
@@ -437,7 +443,26 @@ function candidates(raw){
   raw=(raw||'').trim().toLowerCase();
   if(raw.indexOf('@')>=0)return Promise.resolve([raw]);
   if(!UNAME.test(raw))return Promise.resolve([]);
-  return mapGet(raw).then(function(m){var a=[];if(m&&m.email)a.push(m.email);a.push(raw+FAKE_DOMAIN);return a;},function(){return [raw+FAKE_DOMAIN];});
+  var pe=pendMail(raw);
+  function build(m){var a=[];if(m&&m.email)a.push(m.email);if(pe&&a.indexOf(pe)<0)a.push(pe);a.push(raw+FAKE_DOMAIN);return a;}
+  return mapGet(raw).then(build,function(){return build(null);});
+}
+/* email change waiting for its verification link: remembered on this device so the username still signs in after the link is clicked */
+function pendMail(u){try{var r=JSON.parse(rd('suite_pending_email')||'null');return(r&&r.u===u&&r.e)?String(r.e).toLowerCase():'';}catch(e){return '';}}
+/* pull the real email / username from Firebase so the app never shows stale account info */
+function syncAcct(){
+  if(!CONFIGURED||!session||!session.idToken)return Promise.resolve();
+  function go(){return authReq(IDT+'lookup'+KEYQ,{idToken:session.idToken});}
+  return go().catch(function(e){if(e&&e.http)return refresh().then(function(ok){if(!ok)throw e;return go();});throw e;})
+  .then(function(r){
+    var u=r&&r.users&&r.users[0];if(!u)return;
+    var ch=false;
+    if(u.email&&u.email!==session.email){session.email=u.email;ch=true;}
+    if(u.displayName&&u.displayName!==session.username){session.username=u.displayName;ch=true;}
+    if(ch){saveSession(session);setEm();if(window.__acctOpen&&window.__emForm)window.__emForm();}
+    if(u.email&&!isFake(u.email)&&pendMail(sessUser())===String(u.email).toLowerCase())rm('suite_pending_email');
+    if(u.displayName&&u.email&&!isFake(u.email))return mapGet(u.displayName).then(function(m){if(!m||m.email!==u.email)return mapSet(u.displayName,u.email,session.idToken,u.localId);}).catch(noop);
+  }).catch(noop);
 }
 function trySignIn(list,pw){
   var i=0,last=null;
@@ -458,6 +483,7 @@ function finishLogin(j){
   try{var pr=JSON.parse(rd('suite_pin')||'null');if(pr&&pr.u!==j.localId)rm('suite_pin');}catch(e2){rm('suite_pin');}
   try{sessionStorage.setItem('suite_unlocked','1');}catch(e3){}
   saveSession(toSession(j));
+  try{var pm=JSON.parse(rd('suite_pending_email')||'null');if(pm&&pm.e&&String(j.email).toLowerCase()===String(pm.e).toLowerCase())rm('suite_pending_email');}catch(e4){}
   return healMap(j).then(function(){location.reload();});
 }
 window.__authToggle=function(){
@@ -550,7 +576,7 @@ window.__openAccount=function(){
   if(gp)gp.style.display='none';
   pg.style.display='block';pg.scrollTop=0;window.__acctOpen=true;
   var n=document.querySelector('.nav-acct');if(n)n.classList.add('on');
-  window.__acctList();window.__emForm();window.__pwForm();window.__pinForm(false);setEm();pinRefresh();setStatus(lastStatus);
+  window.__acctList();window.__emForm();window.__pwForm();window.__pinForm(false);setEm();pinRefresh();setStatus(lastStatus);syncAcct();
 };
 window.__closeAccount=function(){
   var pg=$('page-account');if(!window.__acctOpen||!pg)return;
@@ -620,7 +646,7 @@ window.__changeEmail=function(mode){
     .then(function(){
       if(!chMail)return;
       return authReq(IDT+'update'+KEYQ,{idToken:tok,email:nm,returnSecureToken:true}).then(function(u){tok=u.idToken||tok;rt=u.refreshToken||rt;actual=u.email||nm;},function(e){
-        if(e&&e.message==='VERIFY_NEW_EMAIL'){pending=true;return authReq(IDT+'sendOobCode'+KEYQ,{requestType:'VERIFY_AND_CHANGE_EMAIL',idToken:tok,newEmail:nm});}
+        if(e&&e.message==='VERIFY_NEW_EMAIL'){pending=true;wr('suite_pending_email',JSON.stringify({u:curName,e:nm}));return authReq(IDT+'sendOobCode'+KEYQ,{requestType:'VERIFY_AND_CHANGE_EMAIL',idToken:tok,newEmail:nm});}
         throw e;
       });
     }).then(function(){
@@ -634,7 +660,7 @@ window.__changeEmail=function(mode){
       return mapSet(doName?nn:curName,actual,tok,uid).then(function(){if(doName&&curName!==nn)return mapDel(curName,tok).catch(noop);},noop);
     }).then(function(){
       m.className='ok';
-      m.textContent=pending?'Verification link sent to '+nm+'. Open it to finish'+(chName&&!doName?' — then change the username.':'.'):'Saved ✓';
+      m.textContent=pending?'Verification link sent to '+nm+'. Open it to finish, then sign in again (username or new email + your password).'+(chName&&!doName?' After that, change the username.':''):'Saved ✓';
       if(!pending)setTimeout(function(){__emForm();__acctList();},1500);
     });
   }).catch(function(e){
@@ -704,6 +730,7 @@ function showLock(){
   var p=$('acct-pop');if(p)p.classList.remove('open');
   $('pin-overlay').style.display='flex';
   var i=$('pin-in');i.value='';$('pin-err').textContent='';
+  var pu=$('pin-user');if(pu){var un=sessUser();pu.textContent=un?'👤 '+un:'';pu.style.display=un?'block':'none';}
   setTimeout(function(){try{i.focus();}catch(e){}},60);
 }
 function unlockOk(){
@@ -744,7 +771,7 @@ window.__authInit=function(){
   if(!session){ov.style.display='flex';return;}
   document.documentElement.classList.add('has-acct');
   setEm();document.addEventListener('DOMContentLoaded',setEm);
-  pinWire();pinRefresh();
+  pinWire();pinRefresh();syncAcct();
   if(pinRec()&&!isUnlocked()){showLock();return;}
   begin();
 };
@@ -752,7 +779,7 @@ document.addEventListener('visibilitychange',function(){
   if(!CONFIGURED||!session)return;
   if(document.hidden){hiddenAt=Date.now();if(timer)push();return;}
   if(started&&!locked&&pinRec()&&hiddenAt&&Date.now()-hiddenAt>RELOCK_MS){showLock();return;}
-  if(started&&!locked)initSync();
+  if(started&&!locked){initSync();syncAcct();}
 });
 window.addEventListener('online',function(){if(CONFIGURED&&session&&started&&!locked)initSync();});
 document.addEventListener('click',function(e){var p=$('acct-pop');if(p&&p.classList.contains('open')&&!e.target.closest('#acct-pop,#acct-fab,.nav-acct'))p.classList.remove('open');});
@@ -778,6 +805,7 @@ document.addEventListener('click',function(e){var p=$('acct-pop');if(p&&p.classL
   <div id="pin-card">
     <div class="a-logo">Finance App</div>
     <div class="a-sub">Enter your PIN to unlock</div>
+    <div id="pin-user"></div>
     <input id="pin-in" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="••••">
     <div id="pin-err"></div>
     <button type="button" onclick="__pinUnlock()">Unlock</button>
@@ -786,6 +814,40 @@ document.addEventListener('click',function(e){var p=$('acct-pop');if(p&&p.classL
 </div>
 <div id="acct-fab" onclick="__openAccount()" title="Account">👤</div>
 <script>window.__authInit&&window.__authInit();</script>
+<script>
+/* Show/Hide button on PIN + password fields that do not already have one */
+(function(){
+  var IDS=['pin-in','em-pw','un-pw','pin-cur','pin-new','pin-new2'];
+  function wire(){
+    IDS.forEach(function(id){
+      var i=document.getElementById(id);
+      if(!i||(i.parentNode&&i.parentNode.className==='eyewrap'))return;
+      var w=document.createElement('div');w.className='eyewrap';
+      i.parentNode.insertBefore(w,i);w.appendChild(i);
+      var b=document.createElement('button');b.type='button';b.className='eye-btn';b.textContent='Show';
+      b.setAttribute('aria-label','Show or hide entry');
+      b.addEventListener('mousedown',function(e){e.preventDefault();});
+      b.addEventListener('click',function(){
+        var show=i.type==='password';
+        i.type=show?'text':'password';b.textContent=show?'Hide':'Show';
+        try{i.focus();}catch(e){}
+      });
+      w.appendChild(b);
+      function sync(){var hid=i.style.display==='none';w.style.display=hid?'none':'flex';if(hid&&i.type==='text'){i.type='password';b.textContent='Show';}}
+      try{new MutationObserver(sync).observe(i,{attributes:true,attributeFilter:['style']});}catch(e){}
+      sync();
+    });
+  }
+  function hideAll(){
+    document.querySelectorAll('.eyewrap').forEach(function(w){
+      var i=w.querySelector('input'),b=w.querySelector('button');
+      if(i&&i.type==='text'){i.type='password';if(b)b.textContent='Show';}
+    });
+  }
+  document.addEventListener('visibilitychange',function(){if(document.hidden)hideAll();});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',wire);else wire();
+})();
+</script>
 
 <!-- MOBILE BOTTOM NAV (suite level) -->
 <div id="suite-bottom-nav">
