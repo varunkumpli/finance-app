@@ -443,11 +443,14 @@ function candidates(raw){
   raw=(raw||'').trim().toLowerCase();
   if(raw.indexOf('@')>=0)return Promise.resolve([raw]);
   if(!UNAME.test(raw))return Promise.resolve([]);
-  var pe=pendMail(raw);
-  function build(m){var a=[];if(m&&m.email)a.push(m.email);if(pe&&a.indexOf(pe)<0)a.push(pe);a.push(raw+FAKE_DOMAIN);return a;}
+  var pe=pendMail(raw),lh=uhGet(raw);
+  function build(m){var a=[];function add(x){x=(x||'').toLowerCase();if(x&&a.indexOf(x)<0)a.push(x);}add(m&&m.email);add(lh);add(pe);add(raw+FAKE_DOMAIN);return a;}
   return mapGet(raw).then(build,function(){return build(null);});
 }
 /* email change waiting for its verification link: remembered on this device so the username still signs in after the link is clicked */
+function uhAll(){try{return JSON.parse(rd('suite_unames')||'{}')||{};}catch(e){return {};}}
+function uhGet(u){var e=uhAll()[u];return e?String(e).toLowerCase():'';}
+function uhSet(u,e){if(!u||!e||isFake(e))return;var o=uhAll();o[String(u).toLowerCase()]=String(e).toLowerCase();wr('suite_unames',JSON.stringify(o));}
 function pendMail(u){try{var r=JSON.parse(rd('suite_pending_email')||'null');return(r&&r.u===u&&r.e)?String(r.e).toLowerCase():'';}catch(e){return '';}}
 /* pull the real email / username from Firebase so the app never shows stale account info */
 function syncAcct(){
@@ -459,6 +462,7 @@ function syncAcct(){
     var ch=false;
     if(u.email&&u.email!==session.email){session.email=u.email;ch=true;}
     if(u.displayName&&u.displayName!==session.username){session.username=u.displayName;ch=true;}
+    uhSet(u.displayName||session.username,u.email);
     if(ch){saveSession(session);setEm();if(window.__acctOpen&&window.__emForm)window.__emForm();}
     if(u.email&&!isFake(u.email)&&pendMail(sessUser())===String(u.email).toLowerCase())rm('suite_pending_email');
     if(u.displayName&&u.email&&!isFake(u.email))return mapGet(u.displayName).then(function(m){if(!m||m.email!==u.email)return mapSet(u.displayName,u.email,session.idToken,u.localId);}).catch(noop);
@@ -483,6 +487,7 @@ function finishLogin(j){
   try{var pr=JSON.parse(rd('suite_pin')||'null');if(pr&&pr.u!==j.localId)rm('suite_pin');}catch(e2){rm('suite_pin');}
   try{sessionStorage.setItem('suite_unlocked','1');}catch(e3){}
   saveSession(toSession(j));
+  uhSet(j.displayName,j.email);
   try{var pm=JSON.parse(rd('suite_pending_email')||'null');if(pm&&pm.e&&String(j.email).toLowerCase()===String(pm.e).toLowerCase())rm('suite_pending_email');}catch(e4){}
   return healMap(j).then(function(){location.reload();});
 }
@@ -525,7 +530,7 @@ window.__authSubmit=function(ev){
     });
   }
   p.then(finishLogin).catch(function(e){
-    msg.textContent=(e&&e.http)?e.message:'Could not reach the server. Check your internet connection.';
+    msg.textContent=(e&&e.http)?(e.message+(authMode==='signin'&&raw.indexOf('@')<0&&e.message==='Incorrect username or password.'?' If you added an email to this account, sign in once with that email first.':'')):'Could not reach the server. Check your internet connection.';
     btn.disabled=false;
   });
   return false;
@@ -656,6 +661,7 @@ window.__changeEmail=function(mode){
     }).then(function(){
       session.idToken=tok;session.refreshToken=rt;session.email=actual;if(doName)session.username=nn;
       saveSession(session);setEm();
+      uhSet(session.username||curName,actual);
       if(isFake(actual))return;
       return mapSet(doName?nn:curName,actual,tok,uid).then(function(){if(doName&&curName!==nn)return mapDel(curName,tok).catch(noop);},noop);
     }).then(function(){
