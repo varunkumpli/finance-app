@@ -7366,15 +7366,31 @@ async function fetchNavForDate(code, dateYmd) {
   status.innerHTML = '<span style="color:var(--amber);">⏳ Fetching NAV...</span>';
 
   try {
-    // Use cache if available
-    if (!modalNavCache[code]) {
+    // Fast path: small date-range request (~15 days up to the purchase date) instead of the full history
+    var _rkey = code + '|' + dateYmd;
+    if (!modalNavCache[code] && !modalNavCache[_rkey]) {
+      try {
+        var _p = dateYmd.split('-');
+        var _from = new Date(+_p[0], +_p[1] - 1, +_p[2] - 15);
+        const rr = await fetch('https://api.mfapi.in/mf/' + code + '?startDate=' + _ymdLocal(_from) + '&endDate=' + dateYmd);
+        if (rr.ok) {
+          const dr = await rr.json();
+          if (dr && dr.data && dr.data.length) {
+            dr.data.sort(function(a, b) { return _navParseDate(b.date) - _navParseDate(a.date); });
+            modalNavCache[_rkey] = dr.data;
+          }
+        }
+      } catch(e) {}
+    }
+    // Fallback: full history (cached)
+    if (!modalNavCache[code] && !modalNavCache[_rkey]) {
       const res = await fetch(\`https://api.mfapi.in/mf/\${code}\`);
       if (!res.ok) throw new Error('Could not fetch NAV data — check your internet connection');
       const data = await res.json();
       if (!data.data || data.data.length === 0) throw new Error('No NAV history found for this fund');
       modalNavCache[code] = data.data;
     }
-    const history = modalNavCache[code];
+    const history = modalNavCache[_rkey] || modalNavCache[code];
     if (!history.length) throw new Error('No data');
 
     // Convert requested date to comparable format
