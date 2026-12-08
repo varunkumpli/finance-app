@@ -3812,6 +3812,11 @@ body.dark .sidebar{background:#141418;border-right:1px solid #26262e}
   <div class="modal">
     <div class="modal-header">
       <div class="modal-title">Edit Transaction</div>
+      <label id="editAdminWrap" style="display:flex;align-items:center;gap:8px;margin-left:auto;margin-right:10px;cursor:pointer;font-size:11px;font-weight:700;letter-spacing:0.5px;color:var(--ink3);user-select:none;">
+        <span id="editAdminLbl">ADMIN</span>
+        <input type="checkbox" id="editAdmin" onchange="toggleEditAdmin()" style="display:none;">
+        <span id="editAdminTrack" style="width:34px;height:18px;border-radius:20px;background:var(--bg3,#2c2c34);position:relative;transition:background 0.15s;display:inline-block;"><span id="editAdminKnob" style="position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#9a9ab0;transition:all 0.15s;"></span></span>
+      </label>
       <button class="btn-icon" onclick="closeEditModal()">✕</button>
     </div>
     <div class="modal-body">
@@ -9873,6 +9878,8 @@ function editHolding(id) {
   document.getElementById('editUnits').value = h.units;
   document.getElementById('editAmount').value = h.amount;
   document.getElementById('editNotes').value = h.notes || '';
+  document.getElementById('editAdmin').checked = false;
+  toggleEditAdmin();
   if(window.parent!==window) window.parent.postMessage({type:'modalOpen'},'*');
   document.getElementById('editModal').classList.add('open');
 }
@@ -9882,8 +9889,20 @@ function closeEditModal() {
   document.getElementById('editModal').classList.remove('open');
 }
 
+// Admin mode: NAV, units and amount are fully independent (no auto-calculation between them)
+function editAdminOn() { var a = document.getElementById('editAdmin'); return !!(a && a.checked); }
+function toggleEditAdmin() {
+  var on = editAdminOn();
+  document.getElementById('editAdminTrack').style.background = on ? '#7dd3fc' : 'var(--bg3,#2c2c34)';
+  var k = document.getElementById('editAdminKnob');
+  k.style.left = on ? '18px' : '2px';
+  k.style.background = on ? '#0f172a' : '#9a9ab0';
+  document.getElementById('editAdminLbl').style.color = on ? '#7dd3fc' : '';
+}
+
 function calcEditAmount(changed) {
   clampPositive(['editNav', 'editUnits', 'editAmount']);
+  if (editAdminOn()) return;
   const nav = parseFloat(document.getElementById('editNav').value);
   const units = parseFloat(document.getElementById('editUnits').value);
   const amount = parseFloat(document.getElementById('editAmount').value);
