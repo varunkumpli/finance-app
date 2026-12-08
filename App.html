@@ -291,6 +291,51 @@ html.has-acct .nav-acct{display:flex}
   .yb-infw input::-webkit-outer-spin-button, .yb-infw input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 
 </style>
+<style id="flat-theme">
+/* ===== Flat, bordered theme (neutral highlight instead of purple) ===== */
+body{padding:12px;background:#0a0a0f}
+#nav{width:200px;min-width:200px;background:#141418;border:1px solid #26262e;border-radius:16px 0 0 16px}
+#content{background:#141418;border:1px solid #26262e;border-left:none;border-radius:0 16px 16px 0;overflow:hidden}
+#nav .nav-logo{border-bottom:1px solid #26262e}
+.logo-title{background:none;-webkit-text-fill-color:#e8e8f0;color:#e8e8f0}
+.logo-sub{color:#5a5a70}
+.nav-items{padding:12px;gap:4px}
+.nav-item{padding:10px 12px;gap:0;border-radius:8px;border:1px solid transparent;color:#7c7c92}
+.nav-item .nav-icon{display:none}
+.nav-item:hover{background:rgba(255,255,255,0.04);color:#c8c8d8}
+.nav-item.active{background:#2a2a33;border-color:transparent;color:#fff}
+.nav-badge{background:rgba(255,255,255,0.08);color:#b0b0c0}
+.nav-acct{border:1px solid #26262e;border-radius:8px}
+.nav-acct:hover,.nav-acct.on{background:#1d1d24;border-color:#2e2e3a}
+.loading-overlay{background:#141418}
+.loader{border-color:#26262e;border-top-color:#e8e8f0}
+#page-goals,#page-account{background:#141418 !important}
+/* mobile bottom bar */
+#suite-bottom-nav{background:rgba(20,20,24,0.97);border-top:1px solid #26262e;box-shadow:none}
+.suite-tab-item::before{background:#e8e8f0}
+.suite-tab-item:active{background:rgba(255,255,255,0.05)}
+.suite-tab-item.active{color:#fff}
+.suite-tab-item.active .suite-tab-icon{filter:none}
+@media (max-width:700px){
+  body{padding:0}
+  #content{border:none;border-radius:0}
+}
+/* account + login screens */
+#auth-card .a-logo,#pin-card .a-logo{background:none;-webkit-text-fill-color:#e8e8f0;color:#e8e8f0}
+#auth-card,#pin-card{background:#141418;border-color:#26262e}
+#auth-card button,#pin-card button,.ac-btn{background:#ececf3;color:#0d0d14}
+#auth-card .a-pw button{color:#b0b0c0}
+.eyewrap>button.eye-btn{color:#b0b0c0!important}
+.a-toggle a{color:#b0b0c0}
+#auth-card input:focus,#pin-card input:focus,.ac-card input:focus,#acct-pop input:focus{border-color:#4a4a58}
+.ac-card,.ac-list{background:#17171c;border-color:#26262e}
+.ac-rw{border-top-color:#26262e}
+.ac-rw:hover{background:#1d1d24}
+.ac-av{background:#2a2a33}
+.yb-tgl.on{color:#e8e8f0}
+#g-modal input:focus,#g-modal select:focus{outline:none;border-color:#4a4a58 !important}
+#g-modal .yb-tgl.on{color:#e8e8f0}
+</style>
 <script>
 /* ============ LOGIN + CLOUD SYNC (Firebase: Auth + Firestore, REST) ============ */
 (function(){
@@ -882,10 +927,6 @@ document.addEventListener('click',function(e){var p=$('acct-pop');if(p&&p.classL
       <div class="suite-tab-icon">🏠</div>
       <div class="suite-tab-label">Home</div>
     </button>
-    <button class="suite-tab-item" id="mf-sub-search" onclick="mfNavigate('search')">
-      <div class="suite-tab-icon">🔍</div>
-      <div class="suite-tab-label">Search</div>
-    </button>
     <button class="suite-tab-item" id="mf-sub-watchlist" onclick="mfNavigate('watchlist')">
       <div class="suite-tab-icon">⭐</div>
       <div class="suite-tab-label">Watchlist</div>
@@ -1037,7 +1078,7 @@ document.addEventListener('click',function(e){var p=$('acct-pop');if(p&&p.classL
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-shrink:0;">
         <button id="goalsRefreshBtn" onclick="refreshGoals()" style="padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.05);color:#94a3b8;font-weight:600;font-size:13px;cursor:pointer;font-family:'Inter',sans-serif;transition:all 0.15s;" onmouseover="if(!this.disabled)this.style.background='rgba(255,255,255,0.1)'" onmouseout="if(!this.disabled)this.style.background='rgba(255,255,255,0.05)'">🔄 Refresh</button>
-        <button onclick="openGoalModal()" style="padding:10px 18px;border-radius:10px;border:none;background:linear-gradient(135deg,#6c63ff,#ff6b9d);color:#fff;font-weight:700;font-size:13px;cursor:pointer;font-family:'Inter',sans-serif;flex-shrink:0;">+ Add Goal</button>
+        <button onclick="openGoalModal()" style="padding:10px 18px;border-radius:10px;border:none;background:#ececf3;color:#0d0d14;font-weight:700;font-size:13px;cursor:pointer;font-family:'Inter',sans-serif;flex-shrink:0;">+ Add Goal</button>
       </div>
     </div>
     <div id="g-summary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:20px;"></div>
@@ -1249,7 +1290,7 @@ function gYBTable(g, kind) {
   var th = heads.map(function(h) { return '<th style="' + G_TH + C + '">' + h + '</th>'; }).join('');
   var pct = function(v) { return (gTgt(g) > 0 ? Math.min(v / gTgt(g) * 100, 999) : 0).toFixed(1) + '%'; };
   var td = function(v, extra) { return '<td style="' + G_TD + C + (extra || '') + '">' + v + '</td>'; };
-  var now = '<tr style="background:rgba(108,99,255,0.12);">' + td('Today', 'color:#c4b5fd;font-weight:700;')
+  var now = '<tr style="background:rgba(255,255,255,0.06);">' + td('Today', 'color:#e8e8f0;font-weight:700;')
     + (kind === 'lump' ? td('—') + td('—') : td('—') + td(gFmt(eff))) + td(gFmt(eff), 'font-weight:600;') + td(pct(eff)) + realTd(eff, 0) + '</tr>';
   var prev = kind === 'lump' ? eff + rows[0].put : eff;
   var body = rows.map(function(r) {
@@ -1293,7 +1334,7 @@ function gYBTotalTable(kind) {
   var totEff = inc.reduce(function(s, x) { return s + x.eff; }, 0);
   var pct = function(v) { return (totTgt > 0 ? Math.min(v / totTgt * 100, 999) : 0).toFixed(1) + '%'; };
   var realTd = function(v, n) { return rl ? td(gFmt(v / Math.pow(rf, n)), 'color:#94a3b8;') : ''; };
-  var now = '<tr style="background:rgba(108,99,255,0.12);">' + td('Today', 'color:#c4b5fd;font-weight:700;')
+  var now = '<tr style="background:rgba(255,255,255,0.06);">' + td('Today', 'color:#e8e8f0;font-weight:700;')
     + (kind === 'lump' ? td('—') + td('—') : td('—') + td('—') + td(gFmt(totEff))) + td(gFmt(totEff), 'font-weight:600;') + td(pct(totEff)) + realTd(totEff, 0) + '</tr>';
   var body = '', prevVal = totEff, sumSip1 = 0, totLump = 0, lumpShown = false;
   inc.forEach(function(x) { totLump += x.lump; if (x.rows[0]) sumSip1 += x.rows[0].sip; });
@@ -1326,7 +1367,7 @@ function gYBTotalTable(kind) {
 function gYBChips(kind, fn) {
   return [['sip', 'Monthly SIP'], ['step', 'Step-up SIP'], ['lump', 'Lump Sum']].map(function(c) {
     var on = c[0] === kind;
-    return '<button onclick="' + fn + '(\'' + c[0] + '\')" style="padding:5px 11px;border-radius:14px;font-size:11px;font-weight:600;cursor:pointer;font-family:\'Inter\',sans-serif;border:1px solid ' + (on ? 'rgba(108,99,255,0.6)' : '#26262e') + ';background:' + (on ? 'rgba(108,99,255,0.18)' : '#0f0f13') + ';color:' + (on ? '#c4b5fd' : '#94a3b8') + ';">' + c[1] + '</button>';
+    return '<button onclick="' + fn + '(\'' + c[0] + '\')" style="padding:5px 11px;border-radius:14px;font-size:11px;font-weight:600;cursor:pointer;font-family:\'Inter\',sans-serif;border:1px solid ' + (on ? 'rgba(255,255,255,0.28)' : '#26262e') + ';background:' + (on ? 'rgba(255,255,255,0.10)' : '#0f0f13') + ';color:' + (on ? '#e8e8f0' : '#94a3b8') + ';">' + c[1] + '</button>';
   }).join('');
 }
 // Inside a goal's detail panel
@@ -1370,7 +1411,7 @@ function gPaintYB() {
   }).join('');
   var isTot = gYBSel === 'total';
   goalChips += '<button onclick="gYBPickTotal()" style="padding:5px 11px;border-radius:14px;font-size:11px;font-weight:600;cursor:pointer;font-family:\'Inter\',sans-serif;border:1px solid ' + (isTot ? 'rgba(0,212,170,0.6)' : '#26262e') + ';background:' + (isTot ? 'rgba(0,212,170,0.15)' : '#0f0f13') + ';color:' + (isTot ? '#00d4aa' : '#94a3b8') + ';">\u20B9 Total</button>';
-  m.innerHTML = '<div style="background:linear-gradient(160deg,#1c1c24 0%,#131c30 100%);border:1px solid rgba(108,99,255,0.35);border-radius:18px;width:100%;max-width:760px;max-height:88dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:18px 18px 16px;box-shadow:0 24px 60px rgba(0,0,0,0.6);font-family:\'Inter\',sans-serif;color:#e2e8f0;">'
+  m.innerHTML = '<div style="background:#17171c;border:1px solid rgba(255,255,255,0.16);border-radius:18px;width:100%;max-width:760px;max-height:88dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:18px 18px 16px;box-shadow:0 24px 60px rgba(0,0,0,0.6);font-family:\'Inter\',sans-serif;color:#e2e8f0;">'
     + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">'
     + '<div style="font-size:16px;font-weight:700;">📆 Yearly Plan <span style="font-size:11px;font-weight:600;color:#64748b;">from ' + G_YB_START + '</span></div>'
     + '<button onclick="gCloseYB()" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:#94a3b8;cursor:pointer;font-size:16px;width:30px;height:30px;border-radius:8px;">&#x2715;</button></div>'
@@ -1434,7 +1475,7 @@ function renderGoals() {
     { label: 'Overall Progress', value: op + '%' },
     { label: 'Yearly Plan', value: 'View &#8250;', click: true },
   ].map(function(s) {
-    return '<div' + (s.click ? ' onclick="gOpenYB()" onmouseover="this.style.background=\'#1e1e2e\'" onmouseout="this.style.background=\'#18181f\'"' : '') + ' style="background:#18181f;border:1px solid ' + (s.click ? 'rgba(108,99,255,0.45)' : '#26262e') + ';border-radius:10px;padding:14px 16px;' + (s.click ? 'cursor:pointer;' : '') + '">'
+    return '<div' + (s.click ? ' onclick="gOpenYB()" onmouseover="this.style.background=\'#1e1e2e\'" onmouseout="this.style.background=\'#18181f\'"' : '') + ' style="background:#18181f;border:1px solid ' + (s.click ? 'rgba(255,255,255,0.20)' : '#26262e') + ';border-radius:10px;padding:14px 16px;' + (s.click ? 'cursor:pointer;' : '') + '">'
     + '<div style="font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px;">' + s.label + '</div>'
     + '<div style="font-size:20px;font-weight:700;color:#e2e8f0;">' + s.value + '</div></div>';
   }).join('');
@@ -1450,7 +1491,7 @@ function renderGoals() {
     return '<div onclick="openGoalDetail(' + g.id + ')" style="background:#18181f;border:1px solid #26262e;border-radius:12px;padding:14px 16px;cursor:pointer;display:flex;align-items:center;gap:12px;transition:background 0.15s;" onmouseover="this.style.background=\'#1e1e2e\'" onmouseout="this.style.background=\'#18181f\'">'
       + '<span style="font-size:26px;flex-shrink:0;">' + (g.icon || '🎯') + '</span>'
       + '<div style="flex:1;min-width:0;">'
-      + '<div style="font-size:14px;font-weight:700;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (g.achieved ? '<span style="color:#22c55e;margin-right:4px;">✅</span>' : '') + g.name + (linkedCount > 0 ? ' <span style="font-size:10px;font-weight:600;padding:1px 6px;border-radius:6px;background:rgba(108,99,255,0.15);color:#a78bfa;margin-left:3px;">🔗 ' + linkedCount + '</span>' : '') + '</div>'
+      + '<div style="font-size:14px;font-weight:700;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (g.achieved ? '<span style="color:#22c55e;margin-right:4px;">✅</span>' : '') + g.name + (linkedCount > 0 ? ' <span style="font-size:10px;font-weight:600;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,0.08);color:#b0b0c0;margin-left:3px;">🔗 ' + linkedCount + '</span>' : '') + '</div>'
       + '<div style="display:flex;align-items:center;gap:8px;margin-top:7px;">'
       + '<div style="flex:1;height:6px;background:#26262e;border-radius:3px;overflow:hidden;"><div style="height:100%;border-radius:3px;background:' + color + ';width:' + pct.toFixed(1) + '%;transition:width 0.4s;"></div></div>'
       + '<span style="font-size:11px;font-weight:600;color:#94a3b8;flex-shrink:0;min-width:38px;text-align:right;">' + pct.toFixed(1) + '%</span>'
@@ -1566,7 +1607,7 @@ function openGoalDetail(id) {
   } else if (linkedCodes.length === 0) {
     rows += '<div style="padding:10px 0;border-bottom:1px solid #26262e;">'
       + '<div style="font-size:10px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">🔗 Linked Funds</div>'
-      + '<div style="font-size:11px;color:#475569;padding:4px 0;">No funds linked. <span style="color:#6c63ff;cursor:pointer;" onclick="closeGoalDetail();openGoalModal(' + id + ')">Edit goal to link funds →</span></div>'
+      + '<div style="font-size:11px;color:#475569;padding:4px 0;">No funds linked. <span style="color:#b0b0c0;cursor:pointer;" onclick="closeGoalDetail();openGoalModal(' + id + ')">Edit goal to link funds →</span></div>'
       + '</div>';
   }
 
@@ -1575,7 +1616,7 @@ function openGoalDetail(id) {
   document.getElementById('g-dp-name').textContent = g.name;
   document.getElementById('g-dp-status').innerHTML =
     '<span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:10px;background:' + status.bg + ';color:' + status.color + ';">' + status.label + '</span>'
-    + (linkedCodes.length > 0 ? '<span style="font-size:10px;font-weight:600;padding:2px 7px;border-radius:8px;background:rgba(108,99,255,0.15);color:#a78bfa;margin-left:6px;">🔗 ' + linkedCodes.length + ' fund' + (linkedCodes.length !== 1 ? 's' : '') + '</span>' : '');
+    + (linkedCodes.length > 0 ? '<span style="font-size:10px;font-weight:600;padding:2px 7px;border-radius:8px;background:rgba(255,255,255,0.08);color:#b0b0c0;margin-left:6px;">🔗 ' + linkedCodes.length + ' fund' + (linkedCodes.length !== 1 ? 's' : '') + '</span>' : '');
   document.getElementById('g-dp-pct').textContent = pct.toFixed(1) + '%';
   const fill = document.getElementById('g-dp-bar');
   fill.style.width = pct.toFixed(1) + '%';
@@ -1608,7 +1649,7 @@ function initGoalModal(){
 }
 function selectGIcon(ic){
   document.getElementById('g-icon').value=ic;
-  document.querySelectorAll('#g-icon-picker button').forEach(function(b){b.style.borderColor=b.dataset.ic===ic?'#6c63ff':'#26262e';b.style.background=b.dataset.ic===ic?'#16162a':'#1c1c24';});
+  document.querySelectorAll('#g-icon-picker button').forEach(function(b){b.style.borderColor=b.dataset.ic===ic?'#4a4a58':'#26262e';b.style.background=b.dataset.ic===ic?'#2a2a33':'#1c1c24';});
 }
 function selectGColor(c){
   document.getElementById('g-color').value=c;
@@ -1714,9 +1755,9 @@ function gUpdateLinkedCalc() {
     mo = gMonthsTo(document.getElementById('g-startdate').value, targetDate);
   }
 
-  var html = '<div style="font-size:10px;font-weight:700;color:#6c63ff;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">📊 Updated projections</div>';
+  var html = '<div style="font-size:10px;font-weight:700;color:#b0b0c0;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">📊 Updated projections</div>';
   if (linkedValue > 0) {
-    html += '<div style="font-size:11px;color:#64748b;margin-bottom:8px;">Linked fund value: <span style="color:#a78bfa;font-weight:700;">₹' + Math.round(linkedValue).toLocaleString('en-IN') + '</span> · Remaining gap: <span style="color:#f0b429;font-weight:700;">₹' + Math.round(sf).toLocaleString('en-IN') + '</span></div>';
+    html += '<div style="font-size:11px;color:#64748b;margin-bottom:8px;">Linked fund value: <span style="color:#b0b0c0;font-weight:700;">₹' + Math.round(linkedValue).toLocaleString('en-IN') + '</span> · Remaining gap: <span style="color:#f0b429;font-weight:700;">₹' + Math.round(sf).toLocaleString('en-IN') + '</span></div>';
   }
   if (sf <= 0) {
     html += '<div style="font-size:13px;font-weight:700;color:#22c55e;">✅ Goal already covered by linked funds!</div>';
@@ -1766,11 +1807,11 @@ function gLoadFundPicker(linkedCodes) {
     var pnlColor = pnl >= 0 ? '#22c55e' : '#ef4444';
     var shortName = f.name.replace(/- Direct Plan.*$/i,'').replace(/- Growth.*$/i,'').trim();
     if (shortName.length > 38) shortName = shortName.slice(0,36)+'…';
-    var bg = isLinked ? 'rgba(108,99,255,0.12)' : isDisabled ? 'rgba(255,255,255,0.02)' : '#0f0f13';
-    var border = isLinked ? 'rgba(108,99,255,0.4)' : isDisabled ? '#1e1e2e' : '#26262e';
+    var bg = isLinked ? 'rgba(255,255,255,0.06)' : isDisabled ? 'rgba(255,255,255,0.02)' : '#0f0f13';
+    var border = isLinked ? 'rgba(255,255,255,0.18)' : isDisabled ? '#1e1e2e' : '#26262e';
     var opacity = isDisabled ? '0.45' : '1';
     return '<label style="display:flex;align-items:center;gap:10px;padding:9px 12px;background:' + bg + ';border:1px solid ' + border + ';border-radius:9px;cursor:' + (isDisabled ? 'not-allowed' : 'pointer') + ';transition:all 0.15s;opacity:' + opacity + ';" id="gfl-' + f.code + '">' +
-      '<input type="checkbox" data-code="' + f.code + '" ' + (isLinked ? 'checked' : '') + (isDisabled ? ' disabled' : '') + ' onchange="gToggleFundLink(this)" style="width:16px;height:16px;accent-color:#6c63ff;cursor:' + (isDisabled ? 'not-allowed' : 'pointer') + ';flex-shrink:0;">' +
+      '<input type="checkbox" data-code="' + f.code + '" ' + (isLinked ? 'checked' : '') + (isDisabled ? ' disabled' : '') + ' onchange="gToggleFundLink(this)" style="width:16px;height:16px;accent-color:#b0b0c0;cursor:' + (isDisabled ? 'not-allowed' : 'pointer') + ';flex-shrink:0;">' +
       '<div style="flex:1;min-width:0;">' +
         '<div style="font-size:12px;font-weight:600;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + shortName + (takenBy ? ' <span style="font-size:9px;color:#ef4444;background:rgba(239,68,68,0.1);padding:1px 5px;border-radius:4px;margin-left:3px;">linked to ' + takenBy + '</span>' : '') + '</div>' +
         '<div style="font-size:10px;color:#64748b;margin-top:2px;">₹' + Math.round(f.currentValue).toLocaleString('en-IN') + ' &nbsp;<span style="color:' + pnlColor + ';">' + pnlSign + '₹' + Math.round(Math.abs(pnl)).toLocaleString('en-IN') + '</span></div>' +
@@ -1785,8 +1826,8 @@ function gLoadFundPicker(linkedCodes) {
 function gToggleFundLink(checkbox) {
   var lbl = document.getElementById('gfl-' + checkbox.dataset.code);
   if (lbl) {
-    lbl.style.background = checkbox.checked ? 'rgba(108,99,255,0.12)' : '#0f0f13';
-    lbl.style.borderColor = checkbox.checked ? 'rgba(108,99,255,0.4)' : '#26262e';
+    lbl.style.background = checkbox.checked ? 'rgba(255,255,255,0.06)' : '#0f0f13';
+    lbl.style.borderColor = checkbox.checked ? 'rgba(255,255,255,0.18)' : '#26262e';
   }
   // Update progress bar and SIP calc
   gUpdateLinkedCalc();
@@ -3193,6 +3234,78 @@ canvas { max-width: 240px; }
 * { scrollbar-width: none !important; -ms-overflow-style: none !important; }
 *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
 <\/style>
+<style id="flat-theme">
+/* ===== Flat, bordered theme ===== */
+body.dark{--bg:#141418;--bg2:#1a1a20;--surface:#17171c;--surface2:#1f1f26;--border:#26262e;--sidebar-bg:#141418}
+body::before{display:none}
+body.dark .sidebar{background:#141418;border-right:1px solid #26262e}
+.sidebar .logo{border-bottom:1px solid #26262e}
+.sidebar .nav-item{margin:2px 12px;padding:10px 14px;border-left:none;border-radius:8px;color:#7c7c92}
+.sidebar .nav-item .nav-icon{display:none}
+.sidebar .nav-item:hover{background:rgba(255,255,255,0.04);color:#c8c8d8}
+.sidebar .nav-item.active{background:#2a2a33;color:#fff;border-left-color:transparent}
+.sidebar-footer{border-top-color:#26262e}
+.page-title{font-size:22px;font-weight:600;letter-spacing:-0.3px}
+.card{border-radius:14px}
+.card-header{border-bottom:1px solid #26262e}
+.stat-card{border-radius:14px;padding:14px 18px}
+.stat-label{text-transform:none;letter-spacing:0;font-size:13px}
+.stat-value{font-weight:600}
+.wl-card:hover{border-color:#3a3a46}
+
+.watchlist-grid{display:block !important}
+.wl-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+.wl-stat{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 18px}
+.wl-stat-l{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--ink3)}
+.wl-stat-v{font-size:26px;font-weight:700;margin-top:4px;line-height:1.1}
+.wl-table{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.wl-thead,.wl-row{display:grid;grid-template-columns:minmax(0,1fr) 130px 130px 100px 36px;align-items:center;gap:12px;padding:0 20px}
+.wl-thead{height:38px;background:var(--surface2);font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--ink3);border-bottom:1px solid var(--border)}
+.wl-row{padding-top:12px;padding-bottom:12px;border-top:1px solid var(--border);cursor:pointer;transition:background .15s}
+.wl-thead + .wl-row{border-top:none}
+.wl-row:hover{background:rgba(255,255,255,0.03)}
+.wl-fund{display:flex;align-items:center;gap:14px;min-width:0}
+.wl-logo{flex-shrink:0;width:38px;height:38px}
+.wl-fund-text{min-width:0}
+.wl-fname{font-size:14px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wl-fcat{font-size:12px;color:var(--ink3);margin-top:2px}
+.wl-c-spark{display:flex;align-items:center}
+.wl-c-nav{text-align:right}
+.wl-c-chg{text-align:center}
+.wl-c-x{display:flex;align-items:center;justify-content:flex-end;gap:2px}
+.wl-drag{cursor:grab;color:var(--ink3);padding:8px 6px;margin-left:-6px;font-size:16px;line-height:1;touch-action:none;user-select:none;-webkit-user-select:none;flex-shrink:0}
+.wl-drag:hover{color:var(--ink)}
+.wl-dragging{background:rgba(108,99,255,0.16) !important;box-shadow:0 6px 22px rgba(0,0,0,0.45);position:relative;z-index:5;cursor:grabbing}
+.wl-rearr{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--ink3);cursor:pointer;user-select:none}
+.wl-sw{width:32px;height:18px;border-radius:9px;background:var(--border);position:relative;flex-shrink:0;transition:background .15s}
+.wl-sw i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+.wl-rearr.on{color:var(--ink)}
+.wl-rearr.on .wl-sw{background:#6c63ff}
+.wl-rearr.on .wl-sw i{left:16px}
+.wl-navv{font-size:15px;font-weight:700;color:var(--ink)}
+.wl-date{font-size:12px;color:var(--ink3);margin-top:2px}
+.wl-stale{display:inline-block;margin-top:3px;font-size:12px;font-weight:700;color:var(--amber);background:var(--amber-bg);border-radius:20px;padding:2px 9px}
+.wl-pill{display:inline-block;font-size:13px;font-weight:700;border-radius:20px;padding:5px 12px}
+.wl-pill.up{background:var(--green-bg);color:var(--green)}
+.wl-pill.down{background:var(--red-bg);color:var(--red)}
+.wl-pill.flat{background:var(--amber-bg);color:var(--amber)}
+.wl-x{background:none;border:none;color:var(--ink3);font-size:16px;cursor:pointer;padding:6px;line-height:1}
+.wl-x:hover{color:var(--red)}
+@media (max-width:700px){
+  .wl-stats{grid-template-columns:repeat(2,1fr);gap:10px}
+  .wl-thead,.wl-row{grid-template-columns:minmax(0,1fr) 104px 66px 22px;padding-left:12px;padding-right:8px;gap:6px}
+  .wl-c-spark{display:none}
+  .wl-fund{gap:10px}
+  .wl-logo{width:30px;height:30px}
+  .wl-logo img,.wl-logo > *{max-width:30px;max-height:30px}
+  .wl-fname{font-size:12.5px;line-height:1.3;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .wl-fcat{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wl-navv{font-size:14px}
+  .wl-stale{font-size:10.5px;padding:2px 7px;white-space:nowrap}
+  .wl-pill{padding:4px 7px;font-size:11.5px;white-space:nowrap}
+  .wl-x{padding:4px 2px}
+}
+</style>
 </head>
 <body>
 
@@ -3228,10 +3341,6 @@ canvas { max-width: 240px; }
     <div class="tab-icon">📊</div>
     <div class="tab-label">Home</div>
   </div>
-  <div class="tab-item" id="tab-search" onclick="navigate('search')">
-    <div class="tab-icon">🔍</div>
-    <div class="tab-label">Search</div>
-  </div>
   <div class="tab-item" id="tab-watchlist" onclick="navigate('watchlist')">
     <div class="tab-icon">⭐</div>
     <div class="tab-label">Watchlist</div>
@@ -3253,9 +3362,7 @@ canvas { max-width: 240px; }
       <div class="logo-mark">MF Tracker</div>
       <div class="logo-sub">Mutual Fund Suite</div>
     </div>
-    <div class="nav-label">Navigation</div>
     <div class="nav-item active" id="nav-dashboard" onclick="navigate('dashboard')"><span class="nav-icon">📊</span> Dashboard</div>
-    <div class="nav-item" id="nav-search" onclick="navigate('search')"><span class="nav-icon">🔍</span> Search NAV</div>
     <div class="nav-item" id="nav-watchlist" onclick="navigate('watchlist')"><span class="nav-icon">⭐</span> Watchlist</div>
     <div class="nav-item" id="nav-portfolio" onclick="navigate('portfolio')"><span class="nav-icon">💼</span> My Portfolio</div>
     <div class="nav-item" id="nav-transactions" onclick="navigate('transactions')"><span class="nav-icon">📋</span> Transactions</div>
@@ -3387,111 +3494,6 @@ canvas { max-width: 240px; }
       </div>
     </div>
 
-    <!-- ===== SEARCH NAV ===== -->
-    <div class="page" id="page-search">
-      <div class="page-header">
-        <div>
-          <div class="page-title">Search NAV</div>
-          <div class="page-sub">Look up any mutual fund's latest NAV</div>
-        </div>
-      </div>
-
-      <div class="card overflow-visible" style="margin-bottom:20px;">
-        <div class="card-body">
-          <div style="position:relative;margin-bottom:8px;">
-            <div class="input-label" style="margin-bottom:5px;">Search Fund</div>
-            <span class="search-icon" style="position:absolute;left:12px;top:calc(50% + 10px);transform:translateY(-50%);">🔍</span>
-            <input type="text" id="navSearch" placeholder="Type fund name (e.g. SBI Bluechip, HDFC Flexi)..." oninput="debounceSearch(this.value)" autocomplete="off" style="width:100%;padding:10px 12px 10px 36px;">
-            <div class="search-results" id="navSearchResults" style="z-index:200;"></div>
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
-            <button class="preset-btn active" id="sf-all" onclick="setSearchFilter('', this)">All</button>
-            <button class="preset-btn" onclick="setSearchFilter('equity', this)">Equity</button>
-            <button class="preset-btn" onclick="setSearchFilter('index', this)">Index</button>
-            <button class="preset-btn" onclick="setSearchFilter('debt', this)">Debt</button>
-            <button class="preset-btn" onclick="setSearchFilter('liquid', this)">Liquid</button>
-            <button class="preset-btn" onclick="setSearchFilter('hybrid', this)">Hybrid</button>
-          </div>
-
-        </div>
-      </div>
-
-      <div id="navDetail" style="display:none;">
-        <div class="card">
-          <div class="card-header" id="navDetailHeader">
-            <div class="card-title" id="navDetailName">—</div>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <button class="btn btn-secondary btn-sm" id="navWatchlistBtn" onclick="toggleWatchlistFromNav()">⭐ Add to Watchlist</button>
-              <button class="btn btn-primary btn-sm" onclick="openAddModalForSearchFund()">＋ Add to Portfolio</button>
-            </div>
-          </div>
-          <div class="card-body">
-            <div class="stats-grid">
-              <div class="stat-card blue">
-                <div class="stat-label">Latest NAV</div>
-                <div class="stat-value" id="nd-nav">—</div>
-                <div class="stat-change" id="nd-date">—</div>
-              </div>
-              <div class="stat-card green">
-                <div class="stat-label">Fund House</div>
-                <div class="stat-value" id="nd-house" style="font-size:15px;">—</div>
-              </div>
-              <div class="stat-card amber">
-                <div class="stat-label">Category</div>
-                <div class="stat-value" id="nd-cat" style="font-size:15px;">—</div>
-              </div>
-              <div class="stat-card blue">
-                <div class="stat-label">Scheme Code</div>
-                <div class="stat-value" id="nd-code" style="font-size:16px;">—</div>
-              </div>
-            </div>
-
-            <div style="margin-top:20px;">
-              <!-- NAV History -->
-              <div id="ndPanel-history">
-                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-                  <div class="date-presets" id="nd-presets">
-                    <span style="font-size:10px;color:var(--ink3);letter-spacing:1px;text-transform:uppercase;">Range:</span>
-                    <button class="preset-btn active" onclick="setNavPreset('1M',this)">1M</button>
-                    <button class="preset-btn" onclick="setNavPreset('3M',this)">3M</button>
-                    <button class="preset-btn" onclick="setNavPreset('6M',this)">6M</button>
-                    <button class="preset-btn" onclick="setNavPreset('1Y',this)">1Y</button>
-                    <button class="preset-btn" onclick="setNavPreset('3Y',this)">3Y</button>
-                    <button class="preset-btn" onclick="setNavPreset('ALL',this)">All</button>
-                  </div>
-                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    <div style="display:flex;align-items:center;gap:5px;">
-                      <label style="font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--ink3);">From</label>
-                      <input type="date" id="navHistStartDate" onchange="filterNavHistory();clearNavPreset()" style="padding:5px 8px;font-size:12px;border-radius:6px;">
-                    </div>
-                    <div style="display:flex;align-items:center;gap:5px;">
-                      <label style="font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--ink3);">To</label>
-                      <input type="date" id="navHistEndDate" onchange="filterNavHistory();clearNavPreset()" style="padding:5px 8px;font-size:12px;border-radius:6px;">
-                    </div>
-                    <span id="navHistCount" style="font-size:10px;color:var(--ink3);"></span>
-                  </div>
-                </div>
-                <div class="table-wrap" style="max-height:380px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;">
-                  <table>
-                    <thead><tr><th>Date</th><th>NAV (₹)</th><th>Change</th></tr></thead>
-                    <tbody id="navHistoryTable"></tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div id="navSearchEmpty" style="display:block;">
-        <div class="empty" style="margin-top:40px;">
-          <div class="empty-icon">🔍</div>
-          <div class="empty-title">Search for a Fund</div>
-          <div class="empty-sub">Type at least 3 characters to search<br>from the complete AMFI India fund list</div>
-        </div>
-      </div>
-    </div>
-
     <!-- ===== WATCHLIST ===== -->
     <div class="page" id="page-watchlist">
       <div class="page-header">
@@ -3499,8 +3501,9 @@ canvas { max-width: 240px; }
           <div class="page-title">Watchlist</div>
           <div class="page-sub">Track funds you're interested in</div>
         </div>
-        <div style="display:flex;gap:8px;">
-          <button class="refresh-btn" onclick="refreshWatchlist()">🔄 Refresh NAVs</button>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:10px;">
+          <button class="refresh-btn" id="wlRefreshBtn" onclick="refreshWatchlist()">🔄 Refresh NAVs</button>
+          <div class="wl-rearr" id="wlRearr" onclick="toggleWLRearrange()" role="switch" aria-checked="false" tabindex="0"><span class="wl-sw"><i></i></span><span>Rearrange funds</span></div>
         </div>
       </div>
 
@@ -6074,7 +6077,7 @@ function navigate(page) {
   if (page !== 'portfolio')     { pfSortCol = null; pfSortDir = 1; }
   if (page !== 'transactions')  { txSortCol = null; txSortDir = 1; }
   // Always clear search results when navigating away from search
-  if (page !== 'search') {
+  if (page !== 'watchlist') {
     var ns = document.getElementById('navSearch');
     var nr = document.getElementById('navSearchResults');
     var ne = document.getElementById('navSearchEmpty');
@@ -6270,7 +6273,7 @@ function inferFundCategory(schemeName) {
 }
 function setSearchFilter(keyword, btn) {
   _searchFilter = keyword;
-  document.querySelectorAll('#page-search .preset-btn').forEach(function(b) { b.classList.remove('active'); });
+  document.querySelectorAll('#sfChips .preset-btn').forEach(function(b) { b.classList.remove('active'); });
   btn.classList.add('active');
   var q = document.getElementById('navSearch') ? document.getElementById('navSearch').value : '';
   if (q.length >= 3) debounceSearch(q);
@@ -6544,12 +6547,31 @@ async function refreshWatchlistEntry(code) {
     const entry = watchlist.find(w => w.schemeCode == code);
     if (!entry) return;
     if (r) {
+      // Previous NAV: from the API if it gave one, else fall back to what we stored earlier
+      var prevNav = r.prevNav;
+      if (!prevNav && entry.nav && entry.date && _navParseDate(entry.date) < _navParseDate(r.date)) prevNav = entry.nav;
+      if (!prevNav && entry.spark && entry.spark.length > 1) {
+        var sl = entry.spark[entry.spark.length - 1];
+        if (Math.abs(sl - parseFloat(r.nav)) > 0.00005) prevNav = sl;
+        else prevNav = entry.spark[entry.spark.length - 2];
+      }
+      entry.navLog = entry.navLog || {};
+      if (!prevNav) {
+        var _ld = Object.keys(entry.navLog).filter(function(k){ return _navParseDate(k) < _navParseDate(r.date); }).sort(function(a, b){ return _navParseDate(b) - _navParseDate(a); })[0];
+        if (_ld) prevNav = entry.navLog[_ld];
+      }
+      entry.navLog[r.date] = r.nav;
+      Object.keys(entry.navLog).sort(function(a, b){ return _navParseDate(b) - _navParseDate(a); }).slice(10).forEach(function(k){ delete entry.navLog[k]; });
+      entry.dbg = _navDbg[code] || '';
       entry.nav = r.nav;
       entry.date = r.date;
-      if (r.prevNav) {
-        const change = parseFloat(r.nav) - parseFloat(r.prevNav);
+      if (prevNav && parseFloat(prevNav) > 0) {
+        const change = parseFloat(r.nav) - parseFloat(prevNav);
         entry.change = change;
-        entry.changePct = (change / parseFloat(r.prevNav) * 100).toFixed(2);
+        entry.changePct = (change / parseFloat(prevNav) * 100).toFixed(2);
+      } else {
+        delete entry.change;
+        delete entry.changePct;
       }
       saveStorage();
     }
@@ -6571,6 +6593,7 @@ async function refreshWatchlist() {
   toast('Refreshing NAVs...');
   await Promise.all(watchlist.map(w => refreshWatchlistEntry(w.schemeCode)));
   renderWatchlist();
+  ensureWLSparks(true);
   const failed = watchlist.filter(w => !w.nav).length;
   if (failed) toast(failed + ' fund' + (failed > 1 ? 's' : '') + ' could not load NAV — try again', 'error');
   else toast('NAVs updated!', 'success');
@@ -6596,8 +6619,153 @@ function setWLCat(cat, btn) {
   if (btn) btn.classList.add('active');
   renderWatchlist();
 }
+function wlGrowthName(n){
+  var t = String(n || '');
+  var i = t.toLowerCase().lastIndexOf('growth');
+  return i >= 0 ? t.slice(0, i + 6) : t;
+}
+var _wlRearrange = false;
+(function(){
+  var drag = null, lastEnd = 0;
+  document.addEventListener('pointerdown', function(e){
+    var h = e.target.closest ? e.target.closest('.wl-drag') : null;
+    if (!h) return;
+    var row = h.closest('.wl-row');
+    if (!row) return;
+    e.preventDefault();
+    drag = { row: row, table: row.parentNode };
+    row.classList.add('wl-dragging');
+    try { h.setPointerCapture(e.pointerId); } catch(_) {}
+  }, true);
+  document.addEventListener('pointermove', function(e){
+    if (!drag) return;
+    e.preventDefault();
+    var rows = Array.prototype.slice.call(drag.table.querySelectorAll('.wl-row'));
+    var y = e.clientY;
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (r === drag.row) continue;
+      var b = r.getBoundingClientRect();
+      if (y < b.top + b.height / 2) {
+        if (r.previousElementSibling !== drag.row) drag.table.insertBefore(drag.row, r);
+        return;
+      }
+    }
+    var last = rows[rows.length - 1];
+    if (last && last !== drag.row) drag.table.appendChild(drag.row);
+  }, { passive: false });
+  function endDrag(){
+    if (!drag) return;
+    var d = drag; drag = null; lastEnd = Date.now();
+    d.row.classList.remove('wl-dragging');
+    var codes = Array.prototype.slice.call(d.table.querySelectorAll('.wl-row')).map(function(r){ return r.getAttribute('data-code'); });
+    var byCode = {};
+    watchlist.forEach(function(w){ byCode[w.schemeCode] = w; });
+    var nw = [];
+    codes.forEach(function(c){ if (byCode[c]) nw.push(byCode[c]); });
+    if (nw.length === watchlist.length) { watchlist = nw; try { saveStorage(); } catch(e) {} }
+    renderWatchlist();
+  }
+  document.addEventListener('pointerup', endDrag);
+  document.addEventListener('pointercancel', endDrag);
+  document.addEventListener('click', function(e){
+    if ((e.target.closest && e.target.closest('.wl-drag')) || Date.now() - lastEnd < 350) {
+      if (e.target.closest && e.target.closest('#watchlistGrid')) { e.stopPropagation(); e.preventDefault(); }
+    }
+  }, true);
+})();
+function toggleWLRearrange(){
+  _wlRearrange = !_wlRearrange;
+  var el = document.getElementById('wlRearr');
+  if (el) { el.classList.toggle('on', _wlRearrange); el.setAttribute('aria-checked', _wlRearrange ? 'true' : 'false'); }
+  if (_wlRearrange) {
+    _wlSort = 'default'; _wlCat = '';
+    document.querySelectorAll('[id^="wl-sort-"]').forEach(function(b){ b.classList.remove('active'); });
+    var d = document.getElementById('wl-sort-default'); if (d) d.classList.add('active');
+  }
+  renderWatchlist();
+}
+function wlWhy(w){
+  var t = [w.dbg, w.dbg2].filter(Boolean).join(' || ');
+  return (t || 'no data fetched yet').split('"').join('');
+}
+function wlApplyRows(w, rows){
+  var v = (rows || []).filter(function(r){ return r && r.nav && !isNaN(parseFloat(r.nav)) && _navParseDate(r.date); });
+  v.sort(function(a, b){ return _navParseDate(b.date) - _navParseDate(a.date); });
+  if (!v.length) return false;
+  var cur = v[0], prev = v[1];
+  if (!w.date || _navParseDate(cur.date) >= _navParseDate(w.date)) { w.nav = cur.nav; w.date = cur.date; }
+  if (prev && _navParseDate(cur.date) === _navParseDate(w.date)) {
+    var pn = parseFloat(prev.nav), cn = parseFloat(cur.nav);
+    if (pn > 0) { w.change = cn - pn; w.changePct = ((cn - pn) / pn * 100).toFixed(2); }
+  } else if (w.nav && _navParseDate(cur.date) < _navParseDate(w.date) && (_navParseDate(w.date) - _navParseDate(cur.date)) <= 5 * 86400000) {
+    var pn2 = parseFloat(cur.nav), cn2 = parseFloat(w.nav);
+    if (pn2 > 0 && cn2 > 0) { w.change = cn2 - pn2; w.changePct = ((cn2 - pn2) / pn2 * 100).toFixed(2); }
+  }
+  w.dbg2 = 'history rows ' + v.length + ', newest ' + cur.date + (prev ? ', prev ' + prev.date : ', no prev');
+  return true;
+}
+var _wlAmfiTried = {};
+function wlAgeDays(dateStr){
+  if(!dateStr) return null;
+  var p=String(dateStr).split('-'); if(p.length!==3) return null;
+  var d=new Date(parseInt(p[2],10), parseInt(p[1],10)-1, parseInt(p[0],10));
+  if(isNaN(d.getTime())) return null;
+  var now=new Date(); now.setHours(0,0,0,0);
+  return Math.round((now-d)/86400000);
+}
+function wlSparkSvg(arr){
+  if(!arr||arr.length<2) return '';
+  var w=106,h=26,min=Math.min.apply(null,arr),max=Math.max.apply(null,arr),rng=(max-min)||1;
+  var pts=arr.map(function(v,i){return (i/(arr.length-1)*w).toFixed(1)+','+(h-2-((v-min)/rng)*(h-4)).toFixed(1);}).join(' ');
+  var up=arr[arr.length-1]>=arr[0];
+  return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'"><polyline points="'+pts+'" fill="none" stroke="'+(up?'#3dd68c':'#f06a6a')+'" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+}
+function renderWLStats(){
+  var el=document.getElementById('wlStats'); if(!el) return;
+  var up=0,down=0,stale=0;
+  watchlist.forEach(function(w){
+    var c=parseFloat(w.changePct);
+    if(!isNaN(c)){ if(c>0) up++; else if(c<0) down++; }
+    var a=wlAgeDays(w.date); if(a!==null && a>3) stale++;
+  });
+  function card(l,v,c){return '<div class="wl-stat"><div class="wl-stat-l">'+l+'</div><div class="wl-stat-v" style="color:'+c+'">'+v+'</div></div>';}
+  el.innerHTML=card('Funds',watchlist.length,'var(--ink)')+card('Up today',up,'var(--green)')+card('Down today',down,'var(--red)')+card('Stale NAV',stale,'var(--amber)');
+}
+var _wlSparkBusy=false, _wlSparkTried={};
+async function ensureWLSparks(force){
+  if(_wlSparkBusy) return;
+  var todo=watchlist.filter(function(w){ return force ? true : (((!w.spark||!w.spark.length) || isNaN(parseFloat(w.changePct))) && !_wlSparkTried[w.schemeCode]); });
+  if(!todo.length) return;
+  _wlSparkBusy=true;
+  var changed=false;
+  try{
+    await Promise.all(todo.map(async function(w){
+      _wlSparkTried[w.schemeCode]=true;
+      try{
+        var res=await fetch('https://api.mfapi.in/mf/'+w.schemeCode);
+        if(!res.ok) return;
+        var d=await res.json();
+        var rows=(d.data||[]).slice(0,30).reverse().map(function(x){return parseFloat(x.nav);}).filter(function(n){return !isNaN(n);});
+        if(rows.length>1){ w.spark=rows; changed=true; }
+        if(wlApplyRows(w, d.data)) changed=true;
+        if(!w.category) w.category=((d.meta||{}).scheme_category||'').split(' - ')[0];
+      }catch(e){}
+    }));
+  }catch(e){}
+  _wlSparkBusy=false;
+  var _still=watchlist.filter(function(w){ return isNaN(parseFloat(w.changePct)) && !_wlAmfiTried[w.schemeCode]; });
+  if(_still.length){
+    try{
+      await Promise.all(_still.map(function(w){ _wlAmfiTried[w.schemeCode]=true; return refreshWatchlistEntry(w.schemeCode); }));
+      changed=true;
+    }catch(e){}
+  }
+  if(changed){ try{saveStorage();}catch(e){} renderWatchlist(); }
+}
 function renderWatchlist() {
   const grid = document.getElementById('watchlistGrid');
+  renderWLStats();
   if (watchlist.length === 0) {
     grid.innerHTML = \`<div class="empty" style="grid-column:1/-1;margin-top:20px;"><div class="empty-icon">⭐</div><div class="empty-title">Watchlist is Empty</div><div class="empty-sub">Search above to add funds to watch.</div></div>\`;
     return;
@@ -6631,30 +6799,23 @@ function renderWatchlist() {
     grid.innerHTML = \`<div class="empty" style="grid-column:1/-1;margin-top:20px;"><div class="empty-icon">🔍</div><div class="empty-title">No funds match this filter</div><div class="empty-sub">Try a different category.</div></div>\`;
     return;
   }
-  grid.innerHTML = list.map(w => {
-    const changeUp = w.change >= 0;
-    const changeBadge = w.changePct != null
-      ? \`<span class="badge \${changeUp ? 'badge-up' : 'badge-down'}" style="font-size:12px;padding:4px 10px;">\${changeUp ? '▲' : '▼'} \${Math.abs(w.changePct || 0)}%</span>\`
-      : '<span class="badge badge-neutral">—</span>';
-    return \`
-    <div class="wl-card" onclick="openWatchlistFundDetail(\${w.schemeCode})">
-      <div class="wl-card-top">
-        <div class="wl-fund-name-wrap">
-          <div class="wl-fund-logo">\${fundLogoHtml(w.schemeName, 22)}</div>
-          <div class="wl-fund-name">\${toFundTitleCase(w.schemeName)}</div>
-        </div>
-        <button class="wl-remove" onclick="event.stopPropagation();removeFromWatchlist(\${w.schemeCode})" title="Remove">✕</button>
-      </div>
-      <div class="wl-nav-label">Latest NAV</div>
-      <div class="wl-nav">\${w.nav ? '₹' + fmtNav(w.nav) : '...'}</div>
-      <div class="wl-nav-date">\${w.date ? 'As of ' + w.date : 'NAV unavailable - tap Refresh NAVs'}</div>
-      <div class="wl-divider"></div>
-      <div class="wl-meta">
-        <div class="wl-category">\${w.category || 'Equity Scheme'}</div>
-        \${changeBadge}
-      </div>
-    </div>\`;
+  var _canMove = (_wlRearrange && _wlSort === 'default' && !_wlCat);
+  var rowsHtml = list.map(function(w, i){
+    var c=parseFloat(w.changePct), has=!isNaN(c);
+    var pill = has ? '<span class="wl-pill '+(c>=0?'up':'down')+'">'+(c>=0?'\u25B2':'\u25BC')+' '+Math.abs(c).toFixed(2)+'%</span>' : '<span class="wl-pill flat" title="'+wlWhy(w)+'">\u2014</span>';
+    var age=wlAgeDays(w.date);
+    var dateLine = (age!==null && age>3) ? '<span class="wl-stale">\u26A0 '+age+' days old</span>' : '<div class="wl-date">'+(w.date||'NAV unavailable')+'</div>';
+    return '<div class="wl-row'+(_canMove?' wl-rearr-row':'')+'" data-code="'+w.schemeCode+'" onclick="openWatchlistFundDetail('+w.schemeCode+')">'
+      +'<div class="wl-fund">'+(_canMove ? '<span class="wl-drag" title="Drag to reorder">\u2630</span>' : '')+'<div class="wl-logo">'+fundLogoHtml(w.schemeName, 38)+'</div>'
+      +'<div class="wl-fund-text"><div class="wl-fname">'+toFundTitleCase(wlGrowthName(w.schemeName))+'</div></div></div>'
+      +'<div class="wl-c-spark">'+wlSparkSvg(w.spark)+'</div>'
+      +'<div class="wl-c-nav"><div class="wl-navv">'+(w.nav ? '\u20B9'+fmtNav(w.nav) : '...')+'</div>'+dateLine+'</div>'
+      +'<div class="wl-c-chg">'+pill+'</div>'
+      +'<div class="wl-c-x">'+'<button class="wl-x" title="Remove" onclick="event.stopPropagation();removeFromWatchlist('+w.schemeCode+')">\u2715</button></div>'
+      +'</div>';
   }).join('');
+  grid.innerHTML = '<div class="wl-table"><div class="wl-thead"><div>Fund</div><div class="wl-c-spark">30 days</div><div class="wl-c-nav">Latest NAV</div><div class="wl-c-chg">1 day</div><div></div></div>'+rowsHtml+'</div>';
+  ensureWLSparks(false);
 }
 
 // ============================================================
@@ -6669,7 +6830,7 @@ async function openWatchlistFundDetail(code) {
   if(window.parent!==window) window.parent.postMessage({type:'modalOpen'},'*');
   modal.classList.add('open');
 
-  document.getElementById('wld-name').innerHTML = fundNameHtml(entry.schemeName, {size:15});
+  document.getElementById('wld-name').innerHTML = fundNameHtml(wlGrowthName(entry.schemeName), {size:15});
   document.getElementById('wld-nav').textContent = entry.nav ? '₹' + fmtNav(entry.nav) : 'Loading...';
   document.getElementById('wld-date').textContent = entry.date ? 'As of ' + entry.date : '';
   document.getElementById('wld-52high').textContent = '...';
@@ -6690,6 +6851,7 @@ async function openWatchlistFundDetail(code) {
     const data = await res.json();
     const meta = data.meta || {};
     wlDetailAllHistory = data.data || [];
+    if (wlApplyRows(entry, wlDetailAllHistory)) { try { saveStorage(); } catch(e) {} renderWatchlist(); }
 
     document.getElementById('wld-nav').textContent = wlDetailAllHistory[0]?.nav ? '₹' + fmtNav(wlDetailAllHistory[0].nav) : '—';
     document.getElementById('wld-date').textContent = 'As of ' + (wlDetailAllHistory[0]?.date || '—');
@@ -6745,7 +6907,8 @@ function renderWldHistoryTable() {
   const parseDate = dmy => { const [d, m, y] = dmy.split('-'); return new Date(y, m-1, d); };
   const startDate = startVal ? parseDate(ymdToDmy(startVal)) : null;
   const endDate = endVal ? parseDate(ymdToDmy(endVal)) : null;
-  const filtered = wlDetailAllHistory.filter(row => {
+  const full = wlDetailAllHistory.slice().sort((x, y) => _navParseDate(y.date) - _navParseDate(x.date));
+  const filtered = full.filter(row => {
     const d = parseDate(row.date);
     if (startDate && d < startDate) return false;
     if (endDate && d > endDate) return false;
@@ -6760,7 +6923,7 @@ function renderWldHistoryTable() {
   }
 
   document.getElementById('wldHistoryBody').innerHTML = filtered.map((row, i) => {
-    const prev = filtered[i + 1];
+    const prev = full[full.indexOf(row) + 1];
     let changeHtml = '—';
     if (prev) {
       const change = parseFloat(row.nav) - parseFloat(prev.nav);
@@ -7037,9 +7200,11 @@ function showModalFundSelected(fund) {
 // ---- AMFI fallback (official NAV file, same-day) used when mfapi is missing/old for a scheme ----
 let _amfiCache = null; // { t: time, text: string }
 const _MON = { jan:'01', feb:'02', mar:'03', apr:'04', may:'05', jun:'06', jul:'07', aug:'08', sep:'09', oct:'10', nov:'11', dec:'12' };
-async function _amfiText() {
-  if (_amfiCache && Date.now() - _amfiCache.t < 600000) return _amfiCache.text;
-  const target = 'https://www.amfiindia.com/spages/NAVAll.txt';
+let _amfiUrlCache = {};
+async function _amfiText(targetUrl) {
+  const target = targetUrl || 'https://www.amfiindia.com/spages/NAVAll.txt';
+  if (targetUrl) { const c = _amfiUrlCache[target]; if (c && Date.now() - c.t < 600000) return c.text; }
+  else if (_amfiCache && Date.now() - _amfiCache.t < 600000) return _amfiCache.text;
   const tries = [
     async () => { const r = await _timed(_origFetch(target, { cache: 'no-store' }), 15000); if (!r.ok) throw 0; return await r.text(); },
     async () => { const r = await _timed(_origFetch('https://api.allorigins.win/get?disableCache=true&_=' + Date.now() + '&url=' + encodeURIComponent(target), { cache: 'no-store' }), 20000); if (!r.ok) throw 0; const w = await r.json(); return w.contents; },
@@ -7048,7 +7213,7 @@ async function _amfiText() {
     async () => { const r = await _timed(_origFetch('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(target), { cache: 'no-store' }), 20000); if (!r.ok) throw 0; return await r.text(); }
   ];
   for (const run of tries) {
-    try { const t = await run(); if (t && t.length > 100000) { _amfiCache = { t: Date.now(), text: t }; return t; } } catch(e) {}
+    try { const t = await run(); if (t && t.length > 100000) { if (targetUrl) _amfiUrlCache[target] = { t: Date.now(), text: t }; else _amfiCache = { t: Date.now(), text: t }; return t; } } catch(e) {}
   }
   return null;
 }
@@ -7069,15 +7234,41 @@ async function _amfiLookup(code) {
   } catch(e) { return null; }
 }
 
+const _MONN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+// Previous trading day's NAV for a scheme from AMFI's official history report (one day per request)
+async function _amfiPrevNav(code, latestDate) {
+  try {
+    const base = _navParseDate(latestDate);
+    if (!base) return null;
+    for (let i = 1; i <= 7; i++) {
+      const d = new Date(base - i * 86400000);
+      if (d.getDay() === 0 || d.getDay() === 6) continue;
+      const ds = ('0' + d.getDate()).slice(-2) + '-' + _MONN[d.getMonth()] + '-' + d.getFullYear();
+      const text = await _amfiText('https://portal.amfiindia.com/DownloadNAVHistoryReport_Po.aspx?frmdt=' + ds + '&todt=' + ds);
+      if (!text) continue;
+      const key = '\\n' + String(code) + ';';
+      const k = text.indexOf(key);
+      if (k < 0) continue;
+      let j = text.indexOf('\\n', k + 1); if (j < 0) j = text.length;
+      const parts = text.slice(k + 1, j).split(';');
+      const nav = parseFloat(parts[4]);
+      if (!isNaN(nav) && nav > 0) return String(nav);
+    }
+  } catch(e) {}
+  return null;
+}
+
+var _navDbg = {};
 async function fetchLatestNav(code) {
   let r = null;
+  _navDbg[code] = 'no mfapi data';
   for (let attempt = 0; attempt < 2 && !r; attempt++) {
     try {
       const res = await fetch('https://api.mfapi.in/mf/' + code);
       if (!res.ok) continue;
       const data = await res.json();
       const t = _navLatestTwo(data.data);
-      if (t.latest) r = { nav: t.latest.nav, prevNav: t.prev ? t.prev.nav : null, date: t.latest.date };
+      if (t.latest) { r = { nav: t.latest.nav, prevNav: t.prev ? t.prev.nav : null, date: t.latest.date }; _navDbg[code] = 'mfapi ok, latest ' + t.latest.date + (t.prev ? ', prev ' + t.prev.date : ', no prev row'); }
     } catch(e) {}
   }
   if (!r) {
@@ -7091,10 +7282,19 @@ async function fetchLatestNav(code) {
     } catch(e) {}
   }
   const ageDays = r ? (Date.now() - _navParseDate(r.date)) / 86400000 : 999;
-  if (ageDays <= 3) return r;
-  const a = await _amfiLookup(code);
-  if (a && (!r || _navParseDate(a.date) > _navParseDate(r.date))) {
-    return { nav: a.nav, prevNav: r ? r.nav : null, date: a.date };
+  if (ageDays > 3) {
+    const a = await _amfiLookup(code);
+    if (a && (!r || _navParseDate(a.date) > _navParseDate(r.date))) {
+      _navDbg[code] += ' | AMFI file used (' + a.date + ')';
+      let pv = await _amfiPrevNav(code, a.date);
+      if (!pv) _navDbg[code] += ' | AMFI history: no prev';
+      if (!pv && r && (_navParseDate(a.date) - _navParseDate(r.date)) <= 5 * 86400000) pv = r.nav;
+      return { nav: a.nav, prevNav: pv, date: a.date };
+    }
+  }
+  if (r && !r.prevNav) {
+    const pv2 = await _amfiPrevNav(code, r.date);
+    if (pv2) r.prevNav = pv2;
   }
   return r;
 }
@@ -10302,6 +10502,12 @@ var appCalc=`<!DOCTYPE html>
   * { scrollbar-width: none !important; -ms-overflow-style: none !important; }
   *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
 <\/style>
+<style id="flat-theme">
+body{background:#141418}
+.calc-card{background:#17171c;border-color:#26262e}
+.card-header{border-bottom-color:#26262e}
+.tab-nav{border-bottom-color:#26262e}
+</style>
 </head>
 <body>
 <div class="container">
@@ -16234,10 +16440,10 @@ ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.c
 <\/html>`;
 </script>
 <div id="g-modal" class="g-modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.82);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:99999;align-items:center;justify-content:center;padding:12px;padding-bottom:max(12px,env(safe-area-inset-bottom));box-sizing:border-box;">
-  <div class="g-modal-inner" style="background:linear-gradient(160deg,#1c1c24 0%,#131c30 100%);border:1px solid rgba(108,99,255,0.35);border-radius:20px;width:100%;max-width:520px;max-height:90dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;box-shadow:0 24px 60px rgba(0,0,0,0.6),0 0 0 1px rgba(108,99,255,0.15);scrollbar-width:none;-ms-overflow-style:none;">
-    <div style="padding:20px 24px;border-bottom:1px solid rgba(108,99,255,0.18);display:flex;align-items:center;justify-content:space-between;background:linear-gradient(90deg,rgba(108,99,255,0.12),rgba(255,107,157,0.08));border-radius:20px 20px 0 0;">
+  <div class="g-modal-inner" style="background:#141418;border:1px solid #26262e;border-radius:16px;width:100%;max-width:520px;max-height:90dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;box-shadow:0 24px 60px rgba(0,0,0,0.6);scrollbar-width:none;-ms-overflow-style:none;">
+    <div style="padding:20px 24px;border-bottom:1px solid #26262e;display:flex;align-items:center;justify-content:space-between;background:transparent;border-radius:20px 20px 0 0;">
       <div>
-        <div id="g-modal-title" style="font-size:18px;font-weight:700;background:linear-gradient(135deg,#a78bfa,#f472b6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">Add Goal</div>
+        <div id="g-modal-title" style="font-size:18px;font-weight:700;color:#e8e8f0;">Add Goal</div>
         <div style="font-size:11px;color:#64748b;margin-top:2px;">Track your financial milestone</div>
       </div>
       <button onclick="closeGoalModal()" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:#94a3b8;cursor:pointer;font-size:18px;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;transition:all 0.15s;">&#x2715;</button>
@@ -16252,13 +16458,13 @@ ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.c
       <input type="hidden" id="g-color" value="#6c63ff">
       <input type="hidden" id="g-infl-on" value="0">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-        <div style="grid-column:1/-1;"><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Goal Name</div><input type="text" id="g-name" placeholder="e.g. Dream Home..." style="width:100%;padding:9px 12px;background:#18181f;border:1px solid rgba(108,99,255,0.25);border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;"></div>
-        <div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;white-space:nowrap;">Target Amount (Rs)</span><span id="g-infl-chip" class="yb-tgl" role="switch" aria-checked="false" tabindex="0" onclick="gInflToggle()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();gInflToggle();}"><span>Inflation</span><i class="sw"></i></span></div><input type="text" inputmode="numeric" id="g-target" autocomplete="off" placeholder="e.g. 50,00,000" oninput="gFmtInput(this);updateGoalPreview()" style="width:100%;padding:9px 12px;background:#18181f;border:1px solid rgba(108,99,255,0.25);border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;"></div>
-        <div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Already Invested (Rs)</div><input type="text" inputmode="numeric" id="g-invested" autocomplete="off" placeholder="e.g. 5,00,000" oninput="gFmtInput(this);updateGoalPreview()" style="width:100%;padding:9px 12px;background:#18181f;border:1px solid rgba(108,99,255,0.25);border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;"></div>
-        <div id="g-infl-box" style="display:none;grid-column:1/-1;background:#0a0a12;border:1px solid rgba(108,99,255,0.2);border-radius:10px;padding:10px 12px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;"><span style="font-size:12px;color:#94a3b8;">Inflation (%/yr)</span><input type="number" id="g-infl" value="6" step="0.5" min="0" oninput="updateGoalPreview()" style="width:80px;padding:5px 8px;background:#18181f;border:1px solid rgba(108,99,255,0.25);border-radius:10px;color:#e2e8f0;text-align:right;font-size:13px;font-family:'Inter',sans-serif;outline:none;"></div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><div><div style="font-size:11px;color:#64748b;">₹ Real</div><div id="g-infl-real" style="font-size:15px;font-weight:600;color:#e2e8f0;">0</div></div><div style="color:#6c63ff;font-size:16px;">→</div><div style="text-align:right;"><div style="font-size:11px;color:#64748b;">₹ Future</div><div id="g-infl-fut" style="font-size:18px;font-weight:700;color:#a5b4fc;">0</div></div></div><div id="g-infl-note" style="font-size:11px;color:#64748b;margin-top:6px;"></div></div>
-        <div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Start Date</div><input type="date" id="g-startdate" onchange="gUpdateLinkedCalc()" style="width:100%;padding:9px 12px;background:#18181f;border:1px solid rgba(108,99,255,0.25);border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;color-scheme:dark;"></div><div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Target Date</div><input type="date" id="g-date" onchange="gUpdateLinkedCalc()" style="width:100%;padding:9px 12px;background:#18181f;border:1px solid rgba(108,99,255,0.25);border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;color-scheme:dark;"></div>
-        <div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Expected Return (%)</div><input type="number" id="g-roi" value="12" step="0.5" oninput="gUpdateLinkedCalc()" style="width:100%;padding:9px 12px;background:#18181f;border:1px solid rgba(108,99,255,0.25);border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;"></div><div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">SIP Step-up / yr (%)</div><input type="number" id="g-stepup" value="10" step="1" min="0" max="50" oninput="gUpdateLinkedCalc()" style="width:100%;padding:9px 12px;background:#18181f;border:1px solid rgba(108,99,255,0.25);border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;"></div>
-        <div style="grid-column:1/-1;"><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Notes (optional)</div><input type="text" id="g-notes" placeholder="Any notes..." style="width:100%;padding:9px 12px;background:#18181f;border:1px solid rgba(108,99,255,0.25);border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;"></div>
+        <div style="grid-column:1/-1;"><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Goal Name</div><input type="text" id="g-name" placeholder="e.g. Dream Home..." style="width:100%;padding:9px 12px;background:#1a1a20;border:1px solid #26262e;border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;"></div>
+        <div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;white-space:nowrap;">Target Amount (Rs)</span><span id="g-infl-chip" class="yb-tgl" role="switch" aria-checked="false" tabindex="0" onclick="gInflToggle()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();gInflToggle();}"><span>Inflation</span><i class="sw"></i></span></div><input type="text" inputmode="numeric" id="g-target" autocomplete="off" placeholder="e.g. 50,00,000" oninput="gFmtInput(this);updateGoalPreview()" style="width:100%;padding:9px 12px;background:#1a1a20;border:1px solid #26262e;border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;"></div>
+        <div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Already Invested (Rs)</div><input type="text" inputmode="numeric" id="g-invested" autocomplete="off" placeholder="e.g. 5,00,000" oninput="gFmtInput(this);updateGoalPreview()" style="width:100%;padding:9px 12px;background:#1a1a20;border:1px solid #26262e;border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;"></div>
+        <div id="g-infl-box" style="display:none;grid-column:1/-1;background:#17171c;border:1px solid #26262e;border-radius:10px;padding:10px 12px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;"><span style="font-size:12px;color:#94a3b8;">Inflation (%/yr)</span><input type="number" id="g-infl" value="6" step="0.5" min="0" oninput="updateGoalPreview()" style="width:80px;padding:5px 8px;background:#1a1a20;border:1px solid #26262e;border-radius:10px;color:#e2e8f0;text-align:right;font-size:13px;font-family:'Inter',sans-serif;outline:none;"></div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><div><div style="font-size:11px;color:#64748b;">₹ Real</div><div id="g-infl-real" style="font-size:15px;font-weight:600;color:#e2e8f0;">0</div></div><div style="color:#6c63ff;font-size:16px;">→</div><div style="text-align:right;"><div style="font-size:11px;color:#64748b;">₹ Future</div><div id="g-infl-fut" style="font-size:18px;font-weight:700;color:#a5b4fc;">0</div></div></div><div id="g-infl-note" style="font-size:11px;color:#64748b;margin-top:6px;"></div></div>
+        <div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Start Date</div><input type="date" id="g-startdate" onchange="gUpdateLinkedCalc()" style="width:100%;padding:9px 12px;background:#1a1a20;border:1px solid #26262e;border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;color-scheme:dark;"></div><div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Target Date</div><input type="date" id="g-date" onchange="gUpdateLinkedCalc()" style="width:100%;padding:9px 12px;background:#1a1a20;border:1px solid #26262e;border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;color-scheme:dark;"></div>
+        <div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Expected Return (%)</div><input type="number" id="g-roi" value="12" step="0.5" oninput="gUpdateLinkedCalc()" style="width:100%;padding:9px 12px;background:#1a1a20;border:1px solid #26262e;border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;"></div><div><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">SIP Step-up / yr (%)</div><input type="number" id="g-stepup" value="10" step="1" min="0" max="50" oninput="gUpdateLinkedCalc()" style="width:100%;padding:9px 12px;background:#1a1a20;border:1px solid #26262e;border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;"></div>
+        <div style="grid-column:1/-1;"><div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Notes (optional)</div><input type="text" id="g-notes" placeholder="Any notes..." style="width:100%;padding:9px 12px;background:#1a1a20;border:1px solid #26262e;border-radius:10px;color:#e2e8f0;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color 0.15s;"></div>
         <div style="grid-column:1/-1;">
           <div style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">🔗 Linked Mutual Funds</div>
           <div id="g-fund-picker" style="display:flex;flex-direction:column;gap:6px;max-height:180px;overflow-y:auto;padding-right:4px;scrollbar-width:none;-ms-overflow-style:none;">
@@ -16271,11 +16477,11 @@ ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.c
         <div style="display:flex;justify-content:space-between;font-size:11px;color:#64748b;margin-bottom:6px;"><span id="g-preview-pct">0%</span><span id="g-preview-shortfall"></span></div>
         <div style="height:8px;background:#26262e;border-radius:4px;overflow:hidden;"><div id="g-preview-bar" style="height:100%;border-radius:4px;background:#6c63ff;width:0%;transition:width 0.3s;"></div></div>
       </div>
-      <div id="g-linked-calc" style="display:none;background:#0a0a12;border:1px solid rgba(108,99,255,0.2);border-radius:10px;padding:12px;"></div>
+      <div id="g-linked-calc" style="display:none;background:#17171c;border:1px solid #26262e;border-radius:10px;padding:12px;"></div>
     </div>
     <div style="padding:14px 20px;border-top:1px solid #26262e;display:flex;gap:10px;justify-content:flex-end;">
       <button onclick="closeGoalModal()" style="padding:10px 18px;border-radius:10px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04);color:#94a3b8;cursor:pointer;font-size:13px;font-weight:600;font-family:'Inter',sans-serif;">Cancel</button>
-      <button onclick="saveGoal()" style="padding:10px 24px;border-radius:10px;border:none;background:linear-gradient(135deg,#6c63ff,#ff6b9d);color:#fff;font-weight:700;font-size:14px;cursor:pointer;font-family:'Inter',sans-serif;box-shadow:0 4px 16px rgba(108,99,255,0.4);letter-spacing:0.02em;">💾 Save Goal</button>
+      <button onclick="saveGoal()" style="padding:10px 24px;border-radius:10px;border:none;background:#ececf3;color:#0d0d14;font-weight:700;font-size:14px;cursor:pointer;font-family:'Inter',sans-serif;letter-spacing:0.02em;">💾 Save Goal</button>
     </div>
   </div>
 </div>
