@@ -6743,9 +6743,16 @@ async function ensureWLSparks(force){
     await Promise.all(todo.map(async function(w){
       _wlSparkTried[w.schemeCode]=true;
       try{
-        var res=await fetch('https://api.mfapi.in/mf/'+w.schemeCode);
-        if(!res.ok) return;
-        var d=await res.json();
+        var d=null;
+        try{
+          var rr=await fetch('https://api.mfapi.in/mf/'+w.schemeCode+'?startDate='+_ymdLocal(new Date(Date.now()-50*86400000))+'&endDate='+_ymdLocal(new Date()));
+          if(rr.ok){ var dr=await rr.json(); if(dr && dr.data && dr.data.length>=30) d=dr; }
+        }catch(e){}
+        if(!d){
+          var res=await fetch('https://api.mfapi.in/mf/'+w.schemeCode);
+          if(!res.ok) return;
+          d=await res.json();
+        }
         var rows=(d.data||[]).slice(0,30).reverse().map(function(x){return parseFloat(x.nav);}).filter(function(n){return !isNaN(n);});
         if(rows.length>1){ w.spark=rows; changed=true; }
         if(wlApplyRows(w, d.data)) changed=true;
@@ -6847,8 +6854,16 @@ async function openWatchlistFundDetail(code) {
   document.getElementById('wldWlBtn').textContent = inWL ? '★ In Watchlist' : '⭐ Add to Watchlist';
 
   try {
-    const res = await fetch(\`https://api.mfapi.in/mf/\${code}\`);
-    const data = await res.json();
+    // Fast path: ~13 months of NAVs first (small download, covers 52W + 1M/3M/6M/1Y); full history loads afterwards for 3Y/All
+    var data = null, _fullPending = false;
+    try {
+      const rr = await fetch('https://api.mfapi.in/mf/' + code + '?startDate=' + _ymdLocal(new Date(Date.now() - 400 * 86400000)) + '&endDate=' + _ymdLocal(new Date()));
+      if (rr.ok) { const dr = await rr.json(); if (dr && dr.data && dr.data.length > 20) { data = dr; _fullPending = true; } }
+    } catch(e) {}
+    if (!data) {
+      const res = await fetch(\`https://api.mfapi.in/mf/\${code}\`);
+      data = await res.json();
+    }
     const meta = data.meta || {};
     wlDetailAllHistory = data.data || [];
     if (wlApplyRows(entry, wlDetailAllHistory)) { try { saveStorage(); } catch(e) {} renderWatchlist(); }
@@ -6886,6 +6901,16 @@ async function openWatchlistFundDetail(code) {
       document.getElementById('wld-end-date').value = latestYmd;
     }
     renderWldHistoryTable();
+    if (_fullPending) {
+      fetch('https://api.mfapi.in/mf/' + code).then(function(r) { return r.ok ? r.json() : null; }).then(function(full) {
+        if (!full || !full.data || full.data.length <= wlDetailAllHistory.length) return;
+        if (document.getElementById('wldWlBtn').dataset.code != code) return;
+        wlDetailAllHistory = full.data;
+        renderWldHistoryTable();
+        var act = document.querySelector('#wldPanel-history .preset-btn.active');
+        if (act && (act.textContent.trim() === '3Y' || act.textContent.trim() === 'All')) act.click();
+      }).catch(function() {});
+    }
   } catch(e) {
     document.getElementById('wldHistoryBody').innerHTML = '<tr><td colspan="3" style="padding:20px;text-align:center;color:var(--red);">Failed to load data</td></tr>';
   }
@@ -7258,10 +7283,39 @@ async function _amfiPrevNav(code, latestDate) {
   return null;
 }
 
+function _ymdLocal(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+// Last-resort previous NAV (only used when the APIs gave none): reuse what this app already stored for the fund
+function _storedPrev(code, nav, date) {
+  try {
+    var d = _navParseDate(date), n = parseFloat(nav), best = null;
+    function consider(pn, pd) {
+      pn = parseFloat(pn); var t = _navParseDate(pd);
+      if (!(pn > 0) || !t) return;
+      if (t < d && (d - t) <= 5 * 86400000 && (!best || t > best.t)) best = { v: pn, t: t };
+    }
+    holdings.forEach(function(h) { if (h.schemeCode == code && h.currentNav) consider(h.currentNav, h.currentDate); });
+    var w = watchlist.find(function(x) { return x.schemeCode == code; });
+    if (w) { consider(w.nav, w.date); if (w.navLog) Object.keys(w.navLog).forEach(function(k) { consider(w.navLog[k], k); }); }
+    if (best) return String(best.v);
+    var keep = null;
+    holdings.forEach(function(h) { if (h.schemeCode == code && h.prevNav && h.currentDate == date && Math.abs(h.currentNav - n) < 0.00005) keep = h.prevNav; });
+    return keep ? String(keep) : null;
+  } catch(e) { return null; }
+}
+
 var _navDbg = {};
 async function fetchLatestNav(code) {
   let r = null;
   _navDbg[code] = 'no mfapi data';
+  // Fast path: ask only for the last ~3 weeks of NAVs (small download). The full history of an old fund can be huge and time out.
+  try {
+    const rr = await fetch('https://api.mfapi.in/mf/' + code + '?startDate=' + _ymdLocal(new Date(Date.now() - 21 * 86400000)) + '&endDate=' + _ymdLocal(new Date()));
+    if (rr.ok) {
+      const dd = await rr.json();
+      const t0 = _navLatestTwo(dd.data);
+      if (t0.latest) { r = { nav: t0.latest.nav, prevNav: t0.prev ? t0.prev.nav : null, date: t0.latest.date }; _navDbg[code] = 'mfapi range ok, latest ' + t0.latest.date + (t0.prev ? ', prev ' + t0.prev.date : ', no prev row'); }
+    }
+  } catch(e) {}
   for (let attempt = 0; attempt < 2 && !r; attempt++) {
     try {
       const res = await fetch('https://api.mfapi.in/mf/' + code);
@@ -7289,6 +7343,7 @@ async function fetchLatestNav(code) {
       let pv = await _amfiPrevNav(code, a.date);
       if (!pv) _navDbg[code] += ' | AMFI history: no prev';
       if (!pv && r && (_navParseDate(a.date) - _navParseDate(r.date)) <= 5 * 86400000) pv = r.nav;
+      if (!pv) pv = _storedPrev(code, a.nav, a.date);
       return { nav: a.nav, prevNav: pv, date: a.date };
     }
   }
@@ -7296,6 +7351,7 @@ async function fetchLatestNav(code) {
     const pv2 = await _amfiPrevNav(code, r.date);
     if (pv2) r.prevNav = pv2;
   }
+  if (r && !r.prevNav) { const pv3 = _storedPrev(code, r.nav, r.date); if (pv3) r.prevNav = pv3; }
   return r;
 }
 
