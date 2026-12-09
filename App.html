@@ -118,7 +118,7 @@
       -webkit-overflow-scrolling: touch;
     }
     iframe {
-      touch-action: pan-y pinch-zoom;
+      touch-action: pan-x pan-y pinch-zoom;
     }
 
     /* Goals page needs its own bottom clearance since it's not an iframe */
@@ -3109,6 +3109,7 @@ canvas { max-width: 240px; }
   }
   /* Portfolio cards: make the grid itself scrollable on mobile */
   .holding-card { display: block !important; }
+
   .holding-header { display: none !important; }
   .h-stat { flex-direction: row !important; align-items: center !important; justify-content: space-between !important; text-align: left !important; padding: 8px 0 !important; border-bottom: 1px solid var(--border); }
   .h-stat-val { font-size: 12px !important; }
@@ -7918,7 +7919,7 @@ function renderPortfolio() {
 
   container.innerHTML = \`
     <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
-      <div style="min-width:900px;max-width:max-content;">
+      <div style="min-width:980px;max-width:max-content;">
         <div style="display:grid;grid-template-columns:\${COL};align-items:center;gap:0;padding:0 0 7px 0;border-bottom:2px solid var(--border);margin-bottom:8px;">
           <div style="\${HL}padding-left:12px;cursor:pointer;user-select:none;" onclick="setPfSort('fund')">Fund\${pfSortCol==='fund'?' '+(pfSortDir===1?'▲':'▼'):''}</div>
           <div style="\${HL}text-align:right;padding-right:10px;cursor:pointer;user-select:none;" onclick="setPfSort('units')">Units\${pfSortCol==='units'?' '+(pfSortDir===1?'▲':'▼'):''}</div>
@@ -12946,14 +12947,14 @@ function calcSWP() {
 // ═══════════════════════════════════════════
 // SWP (plain — no inflation)
 // ═══════════════════════════════════════════
-window._swp2Tv = { on: false, inf: 5 };
+window._swp2Tv = { on: false, inf: 6 };
 function swp2RealPaint() {
   var wrap = document.getElementById('swp2-table-wrap'); if (!wrap) return;
   var st = window._swp2Tv, rows = window._swp2Rows || [];
   var ttl = wrap.querySelector('.growth-table-title');
   if (ttl && !ttl.querySelector('.yb-right')) {
     ttl.classList.add('has-tgl');
-    ttl.innerHTML = '<span>Year-by-Year Breakdown</span><span class="yb-right"><span class="yb-infw' + (st.on ? '' : ' hidden') + '" title="Inflation used to bring future money to today’s value"><input type="number" min="0" step="0.1" value="' + st.inf + '"><i>%</i></span><span class="yb-tgl yb-today' + (st.on ? ' on' : '') + '" role="switch" tabindex="0" aria-checked="' + (st.on ? 'true' : 'false') + '" title="Show a ₹ Real column in today’s money"><span>₹ Real</span><i class="sw"></i></span></span>';
+    ttl.innerHTML = '<span>Year-by-Year Breakdown</span><span class="yb-right"><span class="yb-infw' + (st.on ? '' : ' hidden') + '" title="Inflation used to bring future money to today’s value"><input type="number" min="0" step="0.1" placeholder=\"6\" value="' + st.inf + '"><i>%</i></span><span class="yb-tgl yb-today' + (st.on ? ' on' : '') + '" role="switch" tabindex="0" aria-checked="' + (st.on ? 'true' : 'false') + '" title="Show a ₹ Real column in today’s money"><span>₹ Real</span><i class="sw"></i></span></span>';
     var tg = ttl.querySelector('.yb-today'), iw = ttl.querySelector('.yb-infw'), ii = ttl.querySelector('.yb-infw input');
     var flip = function () {
       st.on = !st.on; tg.classList.toggle('on', st.on); tg.setAttribute('aria-checked', st.on ? 'true' : 'false');
@@ -12965,7 +12966,7 @@ function swp2RealPaint() {
   }
   [].forEach.call(wrap.querySelectorAll('.yb-real'), function (el) { el.parentNode.removeChild(el); });
   if (st.on && rows.length) {
-    var f = 1 + st.inf / 100;
+    var f = 1 + (st.inf > 0 ? st.inf : 6) / 100; // blank/0 -> 6%
     var th = document.createElement('th'); th.className = 'yb-real'; th.textContent = '₹ Real';
     wrap.querySelector('thead tr').appendChild(th);
     var trs = wrap.querySelectorAll('tbody tr');
@@ -13434,7 +13435,8 @@ function ybRow(cells, tag) {
 function ybPaint(key) {
   var s = ybState[key], d = s && s.d; if (!d || !d.tv) return;
   var tv = d.tv, on = !!s.tv;
-  var inf = (tv.inf != null) ? tv.inf : (parseFloat(s.tvInf) || 0);
+  var inf = (tv.inf != null) ? parseFloat(tv.inf) : parseFloat(s.tvInf);
+  if (!(inf > 0)) inf = 6; // no inflation entered -> always 6%
   var f = 1 + inf / 100;
   var w = s.wrap;
   // Remove any earlier "₹ Real" column, then add a fresh one when Today's value is on (other columns stay unchanged)
@@ -13465,12 +13467,12 @@ function ybRender(key, resultsId, d) {
   var w = s.wrap;
   s.d = d;
   if (s.tv === undefined) s.tv = false;
-  if (s.tvInf === undefined) s.tvInf = 5;
+  if (s.tvInf === undefined) s.tvInf = 6;
   var ttl = w.querySelector('.growth-table-title');
   var right = '';
   if (key === 'ret') right += '<span class="yb-tgl yb-step' + (ybRetStep ? ' on' : '') + '" role="switch" tabindex="0" aria-checked="' + (ybRetStep ? 'true' : 'false') + '" title="Show the yearly step-up SIP schedule"><span>Step-Up</span><i class="sw"></i></span>';
   if (d.tv) {
-    if (d.tv.inf == null) right += '<span class="yb-infw' + (s.tv ? '' : ' hidden') + '" title="Inflation used to bring future money to today’s value"><input type="number" min="0" step="0.1" value="' + s.tvInf + '"><i>%</i></span>';
+    if (d.tv.inf == null) right += '<span class="yb-infw' + (s.tv ? '' : ' hidden') + '" title="Inflation used to bring future money to today’s value"><input type="number" min="0" step="0.1" placeholder=\"6\" value="' + s.tvInf + '"><i>%</i></span>';
     right += '<span class="yb-tgl yb-today' + (s.tv ? ' on' : '') + '" role="switch" tabindex="0" aria-checked="' + (s.tv ? 'true' : 'false') + '" title="Show a ₹ Real column in today’s money"><span>₹ Real</span><i class="sw"></i></span>';
   }
   ttl.classList.toggle('has-tgl', !!right);
@@ -15530,10 +15532,12 @@ function App() {
   const [taxMode, setTaxMode] = useState(() => simInit("taxMode", false));
   const [openLogs, setOpenLogs] = useState({});
   const [scenarioMode, setScenarioMode] = useState(() => simInit("scenarioMode", false));
-  const [todayMoney, setTodayMoney] = useState(() => simInit("todayMoney", {
+  const [todayMoney, setTodayMoney] = useState(() => Object.assign({}, simInit("todayMoney", {
     enabled: false,
     inflation: 6
-  }));
+  }), { inflation: 6 }));
+  // ₹ Real rate: blank or 0 (i.e. no inflation entered) always falls back to 6%
+  const realRate = (todayMoney.inflation === "" || todayMoney.inflation == null || !(+todayMoney.inflation > 0)) ? 6 : +todayMoney.inflation;
   const [scenarios, setScenarios] = useState(() => simInit("scenarios", defaultScenarios));
   React.useEffect(() => {
     simSave({ a, oneTimeExpenses, stress, scenarios, todayMoney, stressMode, taxMode, scenarioMode, keepStress, keepTax, keepScenario, keepToday });
@@ -15668,8 +15672,8 @@ function App() {
   const toReal = useCallback((nominalVal, year) => {
     if (!todayOn) return nominalVal;
     const yearsFromStart = year - a.startYear;
-    return nominalVal / Math.pow(1 + todayMoney.inflation / 100, yearsFromStart);
-  }, [todayMoney, todayOn, a.startYear]);
+    return nominalVal / Math.pow(1 + realRate / 100, yearsFromStart);
+  }, [realRate, todayOn, a.startYear]);
   const colStyle = (align = "right") => ({
     padding: "6px 16px",
     borderBottom: "1px solid #26262e",
@@ -15879,13 +15883,17 @@ function App() {
   }, /*#__PURE__*/React.createElement("input", {
     type: "number",
     value: todayMoney.inflation,
+    placeholder: "6",
     min: 0,
     max: 30,
     step: 0.5,
-    onChange: e => setTodayMoney(s => ({
-      ...s,
-      inflation: parseFloat(e.target.value) || 0
-    })),
+    onChange: e => {
+      var v = parseFloat(e.target.value);
+      setTodayMoney(s => ({
+        ...s,
+        inflation: isNaN(v) || v <= 0 ? "" : v
+      }));
+    },
     style: {
       width: 40,
       background: "transparent",
@@ -16445,7 +16453,7 @@ function App() {
       fontSize: 11,
       color: "#64748b"
     }
-  }, "All monetary values deflated to ", a.startYear, " purchasing power at ", todayMoney.inflation, "% inflation")), swr && /*#__PURE__*/React.createElement(SwrBanner, {
+  }, "All monetary values deflated to ", a.startYear, " purchasing power at ", realRate, "% inflation")), swr && /*#__PURE__*/React.createElement(SwrBanner, {
     swr: swr,
     a: a
   }), /*#__PURE__*/React.createElement("div", {
