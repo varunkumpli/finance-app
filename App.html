@@ -3380,7 +3380,7 @@ body.dark .sidebar{background:#141418;border-right:1px solid #26262e}
           <div class="page-title">Dashboard</div>
           <div class="page-sub">Portfolio overview</div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:8px;align-items:stretch;">
+        <div class="dash-hdr-actions">
           <button class="btn btn-primary" onclick="navigate('portfolio'); openAddModal()">＋ Add Investment</button>
           <button class="btn btn-secondary" id="dm-target-btn" onclick="dashOpenTargetModal()" style="font-size:12px;padding:7px 14px;">🎯 Set target</button>
         </div>
@@ -3388,6 +3388,11 @@ body.dark .sidebar{background:#141418;border-right:1px solid #26262e}
 
       <!-- ── Summary tiles (design B) ── -->
       <style>
+        .dash-hdr-actions { display:flex; flex-direction:column; gap:8px; align-items:stretch; }
+        @media (max-width:700px) {
+          .page-header > .dash-hdr-actions { flex-direction:row !important; flex-wrap:nowrap !important; align-items:center !important; gap:6px !important; width:auto !important; }
+          .dash-hdr-actions .btn { width:auto !important; flex:none !important; font-size:11px !important; padding:5px 10px !important; min-height:0 !important; line-height:1.2 !important; border-radius:6px !important; white-space:nowrap; }
+        }
         .dash-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:16px; }
         .dash-tile { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; }
         .dash-tile-label { font-size:12px; color:var(--ink3); }
@@ -10909,6 +10914,8 @@ var appCalc=`<!DOCTYPE html>
   .gtbl tfoot td:first-child { text-align: left; }
 
   /* ── Years / Year toggle (small switch, top-right of calculator header) ── */
+  #calc-fire .card-header { flex-wrap: wrap; row-gap: 8px; }
+  #calc-fire .card-header > .yt { margin-left: 10px; }
   .yt { margin-left: auto; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid #2e2e3a; border-radius: 7px; background: #0f0f12; flex: none; }
   .yt button { border: 0; background: transparent; color: #64748b; font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; padding: 5px 9px; border-radius: 5px; cursor: pointer; }
   .yt button.on { background: rgba(0,212,170,0.15); color: #00d4aa; }
@@ -11539,25 +11546,8 @@ body{background:#141418}
           <span class="result-value" id="fire-out-s"></span>
         </div>
         <div class="result-row">
-          <span class="result-label"><span class="dot" style="background:#fbcfe8"></span><span id="fire-lbl-age">Earliest FIRE Age</span></span>
+          <span class="result-label"><span class="dot" style="background:#fbcfe8"></span><span id="fire-lbl-age">Earliest FIRE Year</span></span>
           <span class="result-value" id="fire-out-a"></span>
-        </div>
-      </div>
-      <div class="growth-table-wrap hidden" id="fire-table-wrap">
-        <div class="growth-table-title">Year-by-Year Breakdown</div>
-        <div class="gtbl-scroll">
-          <table class="gtbl">
-            <thead>
-              <tr>
-                <th>Year</th>
-                <th>Age</th>
-                <th>SIP / Yr</th>
-                <th>Growth</th>
-                <th>Corpus</th>
-              </tr>
-            </thead>
-            <tbody id="fire-tbody"></tbody>
-          </table>
         </div>
       </div>
     </div>
@@ -12890,8 +12880,7 @@ function swp2RealPaint() {
   if (typeof ybFit === 'function') ybFit(wrap);
 }
 // ---- FIRE / Fat FIRE ----
-window._fireTv = { on: false, inf: 6 };
-window._fireRows = [];
+window._ybFire = null;
 function fireIsFat() { var t = document.getElementById('fire-fat-tgl'); return !!(t && t.classList.contains('on')); }
 function fireApplyMode() {
   var fat = fireIsFat();
@@ -12902,11 +12891,11 @@ function fireApplyMode() {
     ? 'Bigger corpus for a premium lifestyle: lower withdrawal rate plus a safety buffer'
     : 'Corpus needed to retire early on a safe withdrawal rate';
   document.getElementById('fire-lbl-core').textContent = fat ? 'Core Corpus' : 'FIRE Corpus Needed';
-  document.getElementById('fire-lbl-age').textContent = fat ? 'Earliest Fat FIRE Age' : 'Earliest FIRE Age';
+  document.getElementById('fire-lbl-age').textContent = fat ? 'Earliest Fat FIRE Year' : 'Earliest FIRE Year';
   document.getElementById('fire-row-buf').classList.toggle('hidden', !fat);
   document.getElementById('fire-row-total').classList.toggle('hidden', !fat);
   document.getElementById('fire-results').classList.add('hidden');
-  document.getElementById('fire-table-wrap').classList.add('hidden');
+  if (typeof ybHide === 'function') ybHide('fire');
 }
 function fireToggleFat() {
   var t = document.getElementById('fire-fat-tgl');
@@ -12917,10 +12906,6 @@ function fireToggleFat() {
 function fireReset() {
   var t = document.getElementById('fire-fat-tgl');
   if (t) { t.classList.remove('on'); fireApplyMode(); }
-  window._fireTv = { on: false, inf: 6 };
-  var w = document.getElementById('fire-table-wrap');
-  var ttl = w && w.querySelector('.growth-table-title');
-  if (ttl) { ttl.classList.remove('has-tgl'); ttl.textContent = 'Year-by-Year Breakdown'; }
 }
 function fireSim(c0, sip0, stepR, r, yrs) {
   var c = c0, sp = sip0, out = [c0];
@@ -12941,6 +12926,7 @@ function fireSolveSip(c0, target, stepR, r, yrs) {
   return hi;
 }
 function calcFIRE() {
+  window._ybFire = null;
   var fat = fireIsFat();
   var age = g('fire-age'), ret = g('fire-ret'), exp = gTxt('fire-exp');
   var inf = g('fire-inf') / 100, swr = g('fire-swr') / 100;
@@ -12967,52 +12953,11 @@ function calcFIRE() {
   set('fire-out-d', (d >= 0 ? '+' : '-') + fmt(Math.abs(d)));
   document.getElementById('fire-out-d').style.color = d >= 0 ? '#34d399' : '#f87171';
   set('fire-out-s', fmt(fireSolveSip(c0, need, stepR, roi, yrs)));
-  set('fire-out-a', first ? 'Age ' + first : 'Not reachable');
+  var fireB = (window._ytAge && window._ytAge.fire) ? window._ytAge.fire.B : 2000;
+  set('fire-out-a', first ? String(fireB + first) : 'Not reachable');
   showResults('fire-results');
 
-  var last = Math.min(70, Math.max(ret, first || 0)), rows = '', sp = sip, y0 = new Date().getFullYear(), tagged = false;
-  window._fireRows = [];
-  for (var k = 1; k <= last - age; k++) {
-    var a = age + k, close = path[k], open = path[k - 1], yearSip = sp * 12, hit = '';
-    if (!tagged && first === a) { tagged = true; hit = ' style="background:rgba(0,212,170,0.12);"'; }
-    rows += '<tr' + hit + '><td class="col-year">' + (y0 + k) + '</td><td>' + a + '</td><td class="col-dim">' + fmt(yearSip) + '</td>'
-      + '<td>' + fmt(close - open - yearSip) + '</td><td>' + fmt(close) + '</td></tr>';
-    window._fireRows.push({ yr: k, close: close });
-    sp *= (1 + stepR);
-  }
-  document.getElementById('fire-tbody').innerHTML = rows;
-  show('fire-table-wrap');
-  fireRealPaint();
-}
-function fireRealPaint() {
-  var wrap = document.getElementById('fire-table-wrap'); if (!wrap) return;
-  var st = window._fireTv, rows = window._fireRows || [];
-  var ttl = wrap.querySelector('.growth-table-title');
-  if (ttl && !ttl.querySelector('.yb-right')) {
-    ttl.classList.add('has-tgl');
-    ttl.innerHTML = '<span>Year-by-Year Breakdown</span><span class="yb-right"><span class="yb-infw' + (st.on ? '' : ' hidden') + '" title="Inflation used to bring future money to today’s value"><input type="number" min="0" step="0.1" value="' + st.inf + '"><i>%</i></span><span class="yb-tgl yb-today' + (st.on ? ' on' : '') + '" role="switch" tabindex="0" aria-checked="' + (st.on ? 'true' : 'false') + '" title="Show a ₹ Real column in today’s money"><span>₹ Real</span><i class="sw"></i></span></span>';
-    var tg = ttl.querySelector('.yb-today'), iw = ttl.querySelector('.yb-infw'), ii = ttl.querySelector('.yb-infw input');
-    var flip = function () {
-      st.on = !st.on; tg.classList.toggle('on', st.on); tg.setAttribute('aria-checked', st.on ? 'true' : 'false');
-      iw.classList.toggle('hidden', !st.on); fireRealPaint();
-    };
-    tg.onclick = flip;
-    tg.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } };
-    ii.oninput = function () { st.inf = parseFloat(ii.value) || 0; fireRealPaint(); };
-  }
-  [].forEach.call(wrap.querySelectorAll('.yb-real'), function (el) { el.parentNode.removeChild(el); });
-  if (st.on && rows.length) {
-    var f = 1 + st.inf / 100;
-    var th = document.createElement('th'); th.className = 'yb-real'; th.textContent = '₹ Real';
-    wrap.querySelector('thead tr').appendChild(th);
-    var trs = wrap.querySelectorAll('tbody tr');
-    for (var i = 0; i < trs.length && i < rows.length; i++) {
-      var td = document.createElement('td'); td.className = 'yb-real col-dim';
-      td.textContent = fmt(rows[i].close / Math.pow(f, rows[i].yr));
-      trs[i].appendChild(td);
-    }
-  }
-  if (typeof ybFit === 'function') ybFit(wrap);
+  window._ybFire = { B: fireB, age: age, n: Math.min(70, Math.max(ret, first || 0)) - age, first: first, path: path, c0: c0, sip: sip, stepR: stepR, needAt: needAt, inf: g('fire-inf') };
 }
 
 function calcSWP2() {
@@ -13448,6 +13393,7 @@ function ybRender(key, resultsId, d) {
   w.querySelector('thead').innerHTML = ybRow(d.head, 'th');
   w.querySelector('tbody').innerHTML = d.rows.map(function (r) { return ybRow(r, 'td'); }).join('');
   w.querySelector('tfoot').innerHTML = d.foot ? ybRow(d.foot, 'td') : '';
+  if (d.hl != null) { var hr = w.querySelectorAll('tbody tr')[d.hl]; if (hr) hr.style.background = 'rgba(0,212,170,0.12)'; }
   s.baseYrs = d.rows.map(function (r) { return r[0]; });
   ybApplyYears(key);
   ybPaint(key);
@@ -13666,7 +13612,22 @@ function ybInflation() {
   return { head: ['Year', future ? 'Future cost' : 'Real value', 'Change'], rows: rows, foot: null };
 }
 
+function ybFire() {
+  var F = window._ybFire; if (!F || !(F.n > 0)) return null;
+  var rows = [], raws = [], ts = [], sp = F.sip, inv = F.c0, hl = null, last = 0;
+  for (var k = 1; k <= F.n; k++) {
+    var a = F.age + k, bal = F.path[k], need = F.needAt(k);
+    inv += sp * 12; last = bal;
+    rows.push([String(F.B + a), ybN(sp), ybN(inv), ybN(bal), (need > 0 ? (bal / need * 100).toFixed(0) : '0') + '%']);
+    raws.push([bal]); ts.push(k);
+    if (hl === null && F.first === a) hl = k - 1;
+    sp *= 1 + F.stepR;
+  }
+  return { head: ['Year', 'Monthly SIP', 'Invested', 'Balance', '% of target'], rows: rows, foot: ['Total', '', ybN(inv), ybN(last), ''], tv: { cols: [3], raw: raws, t: ts, inf: F.inf }, hl: hl };
+}
+
 (function ybInit() {
+  ybHook('calcFIRE', 'fire', 'fire-results', ybFire);
   ybHook('calcSipReturns', 'sipr', 'sipr-results', ybSipReturns);
   ybHook('calcLumpsumReturns', 'lsr', 'lsr-results', ybLumpsumReturns);
   ybHook('calcStepUpReturns', 'sur', 'sur-results', ybStepUpReturns);
@@ -13810,6 +13771,8 @@ function ytAgeInit(cfg) {
 ytAgeInit({ key: 'mp', card: 'calc-master-planner', sa: 'mp-sa', ra: 'mp-ra', fields: [
   { id: 'mp-sa', yl: 'Year' }, { id: 'mp-ra', yl: 'Retirement Year' }, { id: 'mp-mage', yl: 'Milestone Year' },
   { id: 'mp-dur', yl: 'SWP Till Year', rel: true }, { id: 'mp-sidey', yl: 'Side Income Till', rel: true } ] });
+ytAgeInit({ key: 'fire', card: 'calc-fire', sa: 'fire-age', ra: 'fire-ret', fields: [
+  { id: 'fire-age', yl: 'Current Year' }, { id: 'fire-ret', yl: 'Retirement Year' } ] });
 ytAgeInit({ key: 'ret', card: 'calc-retirement', sa: 'ret-ca', ra: 'ret-ra', fields: [
   { id: 'ret-ca', yl: 'Year' }, { id: 'ret-ra', yl: 'Retirement Year' }, { id: 'ret-le', yl: 'Last Year' } ] });
 
