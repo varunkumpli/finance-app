@@ -16,6 +16,13 @@
   .nav-item { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 10px; cursor: pointer; transition: all 0.18s; border: 1px solid transparent; background: transparent; width: 100%; text-align: left; color: #70708a; font-size: 13px; font-weight: 500; font-family: 'Inter', sans-serif; }
   .nav-item:hover { background: #16162a; color: #a0a0c0; }
   .nav-item.active { background: linear-gradient(135deg, rgba(108,99,255,0.18), rgba(255,107,157,0.10)); color: #c0b8ff; border-color: rgba(108,99,255,0.25); }
+  .nav-sub { display: none; flex-direction: column; gap: 2px; margin: 0 0 6px 20px; padding-left: 10px; border-left: 1px solid #26262e; }
+  .nav-sub.open { display: flex; }
+  .sub-item { display: block; width: 100%; text-align: left; padding: 8px 12px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: #7c7c92; font-size: 12.5px; font-weight: 500; font-family: 'Inter', sans-serif; cursor: pointer; }
+  .sub-item:hover { background: rgba(255,255,255,0.04); color: #c8c8d8; }
+  .sub-item.active { background: #2a2a33; color: #fff; }
+  .nav-chev { margin-left: auto; font-size: 10px; opacity: .7; transition: transform .18s; }
+  #btn-mf.expanded .nav-chev { transform: rotate(90deg); }
   .nav-icon { font-size: 18px; width: 22px; text-align: center; flex-shrink: 0; }
   .nav-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .nav-badge { margin-left: auto; font-size: 9px; padding: 2px 7px; border-radius: 20px; background: rgba(108,99,255,0.2); color: #8880ff; font-weight: 600; }
@@ -293,9 +300,9 @@ html.has-acct .nav-acct{display:flex}
 </style>
 <style id="flat-theme">
 /* ===== Flat, bordered theme (neutral highlight instead of purple) ===== */
-body{padding:12px;background:#0a0a0f}
-#nav{width:200px;min-width:200px;background:#141418;border:1px solid #26262e;border-radius:16px 0 0 16px}
-#content{background:#141418;border:1px solid #26262e;border-left:none;border-radius:0 16px 16px 0;overflow:hidden}
+body{padding:0;background:#0a0a0f}
+#nav{width:200px;min-width:200px;background:#141418;border:none;border-right:1px solid #26262e;border-radius:0}
+#content{background:#141418;border:none;border-radius:0;overflow:hidden}
 #nav .nav-logo{border-bottom:1px solid #26262e}
 .logo-title{background:none;-webkit-text-fill-color:#e8e8f0;color:#e8e8f0}
 .logo-sub{color:#5a5a70}
@@ -836,6 +843,24 @@ window.addEventListener('online',function(){if(CONFIGURED&&session&&started&&!lo
 document.addEventListener('click',function(e){var p=$('acct-pop');if(p&&p.classList.contains('open')&&!e.target.closest('#acct-pop,#acct-fab,.nav-acct'))p.classList.remove('open');});
 })();
 </script>
+<style id="desktop-center">
+/* Desktop: keep the app compact and centred instead of stretching edge-to-edge.
+   Change --app-max-w to make the app narrower or wider. Mobile (<=700px) is untouched. */
+@media (min-width: 701px) {
+  :root { --app-max-w: 1600px; }
+  html { background: #06060a; }
+  body {
+    width: 100%;
+    max-width: var(--app-max-w);
+    margin: 0 auto;
+    border-left: 1px solid #1e1e2e;
+    border-right: 1px solid #1e1e2e;
+    box-shadow: 0 0 60px rgba(0,0,0,.5);
+  }
+  /* account popup sits above the sidebar, so follow the centred sidebar */
+  #acct-pop { left: calc(max(0px, (100vw - var(--app-max-w)) / 2) + 12px); }
+}
+</style>
 </head>
 <body>
 <div id="auth-overlay">
@@ -947,10 +972,17 @@ document.addEventListener('click',function(e){var p=$('acct-pop');if(p&&p.classL
     <div class="logo-title">Finance App</div>
   </div>
   <div class="nav-items">
-    <button class="nav-item active" onclick="switchTo('mf')" id="btn-mf">
+    <button class="nav-item active expanded" onclick="mfNavClick()" id="btn-mf">
       <span class="nav-icon">&#x1F4CA;</span>
       <span class="nav-label">MF Tracker</span>
+      <span class="nav-chev" aria-hidden="true">&#9654;</span>
     </button>
+    <div class="nav-sub" id="mf-subnav">
+      <button class="sub-item active" id="sub-dashboard" onclick="mfSubGo('dashboard')">Dashboard</button>
+      <button class="sub-item" id="sub-watchlist" onclick="mfSubGo('watchlist')">Watchlist</button>
+      <button class="sub-item" id="sub-portfolio" onclick="mfSubGo('portfolio')">My Portfolio</button>
+      <button class="sub-item" id="sub-transactions" onclick="mfSubGo('transactions')">Transactions</button>
+    </div>
     <button class="nav-item" onclick="switchTo('calc')" id="btn-calc">
       <span class="nav-icon">&#x1F9EE;</span>
       <span class="nav-label">Calculators</span>
@@ -1966,6 +1998,28 @@ function loadFrame(key){
 }
 function hideLoading(){document.getElementById('loading').classList.add('hidden');}
 
+window.__mfSubOpen = true;
+function mfSubRefresh() {
+  var on = (current === 'mf') && window.__mfSubOpen;
+  var sub = document.getElementById('mf-subnav'), b = document.getElementById('btn-mf');
+  if (sub) sub.classList.toggle('open', on);
+  if (b) b.classList.toggle('expanded', on);
+}
+function mfNavClick() {
+  if (current === 'mf') { window.__mfSubOpen = !window.__mfSubOpen; }
+  else { window.__mfSubOpen = true; switchTo('mf'); }
+  mfSubRefresh();
+}
+function mfSubGo(page) { mfNavigate(page); mfSubMark(page); }
+function mfSubMark(page) {
+  document.querySelectorAll('#mf-subnav .sub-item').forEach(function(el){ el.classList.remove('active'); });
+  var t = document.getElementById('sub-' + page); if (t) t.classList.add('active');
+  document.querySelectorAll('#suite-tabs-mf .suite-tab-item').forEach(function(el){ el.classList.remove('active'); });
+  var m = document.getElementById('mf-sub-' + page); if (m) m.classList.add('active');
+}
+window.addEventListener('message', function(e) {
+  if (e.data && e.data.type === 'mfPage') mfSubMark(e.data.page);
+});
 function mfHomeOrBack() {
   if(window.__acctOpen&&window.__closeAccount)window.__closeAccount();
   var homeBtn = document.getElementById('mf-sub-dashboard');
@@ -2056,9 +2110,12 @@ function switchTo(key){
     loadFrame(key);
   }
   current=key;
+  if (key === 'mf') window.__mfSubOpen = true;
+  mfSubRefresh();
 }
 window.addEventListener('DOMContentLoaded',function(){
   /* Show MF sub-tabs immediately since MF Tracker is default active tool */
+  mfSubRefresh();
   document.getElementById('suite-tabs-main').style.display = 'none';
   document.getElementById('suite-tabs-mf').style.display = 'flex';
   /* Preload all frames at startup so tab switches are instant */
@@ -3035,6 +3092,10 @@ canvas { max-width: 240px; }
 .tab-icon { font-size: 20px; line-height: 1; }
 .tab-label { font-size: 9px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; }
 
+/* sub-pages now live in the suite sidebar */
+.sidebar { display: none !important; }
+.main { max-width: none !important; width: 100%; }
+.main > .page { max-width: 1100px; margin-left: auto; margin-right: auto; }
 @media (max-width: 700px) {
   .sidebar { display: none !important; }
   /* Suite handles top bar and bottom nav — hide inner duplicates */
@@ -3388,7 +3449,7 @@ body.dark .sidebar{background:#141418;border-right:1px solid #26262e}
 
       <!-- ── Summary tiles (design B) ── -->
       <style>
-        .dash-hdr-actions { display:flex; flex-direction:column; gap:8px; align-items:stretch; }
+        .dash-hdr-actions { display:flex; flex-direction:row; flex-wrap:wrap; gap:8px; align-items:center; justify-content:flex-end; }
         @media (max-width:700px) {
           .page-header > .dash-hdr-actions { flex-direction:row !important; flex-wrap:nowrap !important; align-items:center !important; gap:6px !important; width:auto !important; }
           .dash-hdr-actions .btn { width:auto !important; flex:none !important; font-size:11px !important; padding:5px 10px !important; min-height:0 !important; line-height:1.2 !important; border-radius:6px !important; white-space:nowrap; }
@@ -6211,6 +6272,7 @@ function saveStorage() {
 //  NAVIGATION
 // ============================================================
 function navigate(page) {
+  try { parent.postMessage({type:'mfPage', page:page}, '*'); } catch(e) {}
   // Reset sort states when leaving portfolio/transactions
   if (page !== 'portfolio')     { pfSortCol = null; pfSortDir = 1; }
   if (page !== 'transactions')  { txSortCol = null; txSortDir = 1; }
@@ -7709,6 +7771,33 @@ function setTxSort(col) {
 // ============================================================
 //  PORTFOLIO RENDER
 // ============================================================
+// Per-fund XIRR (annualised %) from dated cash flows; returns NaN if it cannot be solved
+function pfCalcXirr(flows) {
+  if (!flows || flows.length < 2) return NaN;
+  var hasNeg = flows.some(function(c){ return c.v < 0; });
+  var hasPos = flows.some(function(c){ return c.v > 0; });
+  if (!hasNeg || !hasPos) return NaN;
+  flows = flows.slice().sort(function(a, b){ return a.t - b.t; });
+  var t0 = flows[0].t;
+  function npv(r) {
+    return flows.reduce(function(sum, c) {
+      var yrs = (c.t - t0) / 86400000 / 365;
+      var d = Math.pow(1 + r, yrs);
+      return sum + (isFinite(d) && d !== 0 ? c.v / d : 0);
+    }, 0);
+  }
+  // Bisection on a wide bracket is slower than Newton but cannot diverge
+  var lo = -0.9999, hi = 1000, flo = npv(lo), fhi = npv(hi);
+  if (!isFinite(flo) || !isFinite(fhi) || flo * fhi > 0) return NaN;
+  for (var i = 0; i < 300; i++) {
+    var mid = (lo + hi) / 2, fm = npv(mid);
+    if (!isFinite(fm)) return NaN;
+    if (Math.abs(fm) < 1e-6 || (hi - lo) < 1e-12) { return mid * 100; }
+    if (flo * fm < 0) { hi = mid; fhi = fm; } else { lo = mid; flo = fm; }
+  }
+  return ((lo + hi) / 2) * 100;
+}
+
 function renderPortfolio() {
   updatePortfolioStats();
   const container = document.getElementById('holdingsList');
@@ -7721,9 +7810,10 @@ function renderPortfolio() {
   const byFund = {};
   // Build net positions: buys add units, sells subtract
   holdings.forEach(h => {
-    if (!byFund[h.schemeCode]) byFund[h.schemeCode] = { hs: [], netUnits: 0, netCost: 0, name: h.schemeName, currentNav: null, prevNav: null };
+    if (!byFund[h.schemeCode]) byFund[h.schemeCode] = { hs: [], sells: [], netUnits: 0, netCost: 0, name: h.schemeName, currentNav: null, prevNav: null };
     if (h.type === 'Sell') {
       byFund[h.schemeCode].netUnits -= Math.abs(h.units);
+      byFund[h.schemeCode].sells.push(h);
       // do not subtract cost; show original cost for unrealised calc
     } else {
       byFund[h.schemeCode].hs.push(h);
@@ -7738,7 +7828,7 @@ function renderPortfolio() {
   const activeFunds = Object.entries(byFund).filter(([code, f]) => f.netUnits > 0.0001);
 
   // Fund col capped at 160px; 36px delete column
-  const COL = '160px 82px 96px 96px 106px 116px 110px 126px';
+  const COL = '160px 82px 96px 96px 106px 116px 110px 126px 84px';
 
   const HL = 'font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--ink3);white-space:nowrap;';
   const NC = 'display:flex;flex-direction:column;justify-content:center;align-items:flex-end;text-align:right;padding:11px 10px 11px 0;min-width:0;';
@@ -7756,7 +7846,13 @@ function renderPortfolio() {
       var currentValue  = totalUnits * latestNav;
       var pnl           = currentValue - totalInvested;
       var dailyPnlNum   = (prevNav && hasLiveNav) ? totalUnits * (latestNav - prevNav) : null;
-      return { code, hs, totalUnits, totalInvested, avgNav, latestNav, prevNav, hasLiveNav, currentValue, pnl, dailyPnlNum };
+      var flows = [];
+      hs.forEach(function(h) { var d = new Date(h.date); d.setHours(0,0,0,0); flows.push({ t: d.getTime(), v: -Math.abs(h.amount) }); });
+      (f.sells || []).forEach(function(h) { var d = new Date(h.date); d.setHours(0,0,0,0); flows.push({ t: d.getTime(), v: Math.abs(h.amount || (h.units * (h.purchaseNav || latestNav))) }); });
+      var todayX = new Date(); todayX.setHours(0,0,0,0);
+      flows.push({ t: todayX.getTime(), v: currentValue });
+      var xirr = pfCalcXirr(flows);
+      return { code, hs, totalUnits, totalInvested, avgNav, latestNav, prevNav, hasLiveNav, currentValue, pnl, dailyPnlNum, xirr };
     });
 
     if (pfSortCol) {
@@ -7772,6 +7868,7 @@ function renderPortfolio() {
           case 'daily':    va = a.dailyPnlNum !== null ? a.dailyPnlNum : -Infinity;
                            vb = b.dailyPnlNum !== null ? b.dailyPnlNum : -Infinity; break;
           case 'gainLoss': va = a.pnl; vb = b.pnl; break;
+          case 'xirr':     va = isFinite(a.xirr) ? a.xirr : -Infinity; vb = isFinite(b.xirr) ? b.xirr : -Infinity; break;
           default: return 0;
         }
         return va < vb ? -pfSortDir : va > vb ? pfSortDir : 0;
@@ -7797,6 +7894,11 @@ function renderPortfolio() {
         dailyVal = \`<div class="\${dc}" style="font-size:12px;font-weight:600;">\${ds}₹\${fmt(Math.abs(dpnl))}</div><div class="\${dc}" style="font-size:10px;margin-top:1px;">\${ds}\${dpct}%</div>\`;
       }
       const gainVal = \`<div class="\${pnlClass}" style="font-size:12px;font-weight:600;">\${pnlSign}₹\${fmt(Math.abs(pnl))}</div><div class="\${pnlClass}" style="font-size:10px;margin-top:1px;">\${pnlSign}\${Math.abs(parseFloat(pnlPct)).toFixed(2)}%</div>\`;
+      var xirrVal = '<span style="color:var(--ink3);font-size:11px;">—</span>';
+      if (isFinite(e.xirr)) {
+        var xc = e.xirr >= 0 ? 'pnl-pos' : 'pnl-neg';
+        xirrVal = '<span class="' + xc + '" style="font-size:12px;font-weight:600;white-space:nowrap;">' + (e.xirr >= 0 ? '+' : '') + e.xirr.toFixed(1) + '%</span>';
+      }
       const curVal  = hasLiveNav ? \`₹\${fmt(currentValue)}\` : \`₹\${fmt(currentValue)}<span style="font-size:8px;color:var(--amber);margin-left:2px;">est</span>\`;
 
       return \`<div style="display:grid;grid-template-columns:\${COL};align-items:stretch;gap:0;background:var(--surface);border:1px solid var(--border);border-radius:8px;margin-bottom:6px;overflow:hidden;">
@@ -7808,6 +7910,7 @@ function renderPortfolio() {
         <div style="\${NC}"><span style="font-size:12px;font-weight:600;color:var(--ink);white-space:nowrap;">\${curVal}</span></div>
         <div style="\${NC}">\${dailyVal}</div>
         <div style="\${NC}">\${gainVal}</div>
+        <div style="\${NC}">\${xirrVal}</div>
 
       </div>\`;
     }).join('');
@@ -7825,6 +7928,7 @@ function renderPortfolio() {
           <div style="\${HL}text-align:right;padding-right:10px;cursor:pointer;user-select:none;" onclick="setPfSort('curValue')">Cur. Value\${pfSortCol==='curValue'?' '+(pfSortDir===1?'▲':'▼'):''}</div>
           <div style="\${HL}text-align:right;padding-right:10px;cursor:pointer;user-select:none;" onclick="setPfSort('daily')">Daily P&L\${pfSortCol==='daily'?' '+(pfSortDir===1?'▲':'▼'):''}</div>
           <div style="\${HL}text-align:right;padding-right:10px;cursor:pointer;user-select:none;" onclick="setPfSort('gainLoss')">Gain / Loss\${pfSortCol==='gainLoss'?' '+(pfSortDir===1?'▲':'▼'):''}</div>
+          <div style="\${HL}text-align:right;padding-right:10px;cursor:pointer;user-select:none;" onclick="setPfSort('xirr')">XIRR\${pfSortCol==='xirr'?' '+(pfSortDir===1?'▲':'▼'):''}</div>
         </div>
         \${rows}
       </div>
@@ -10454,7 +10558,7 @@ var appCalc=`<!DOCTYPE html>
   }
 
   .container {
-    max-width: 560px;
+    max-width: 600px;
     margin: 0 auto;
     padding: 36px 20px 80px;
   }
