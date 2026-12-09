@@ -3378,16 +3378,110 @@ body.dark .sidebar{background:#141418;border-right:1px solid #26262e}
       <div class="page-header">
         <div>
           <div class="page-title">Dashboard</div>
-          <div class="page-sub">Portfolio overview &amp; P&amp;L summary</div>
+          <div class="page-sub">Portfolio overview</div>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;">
-          <button class="btn btn-secondary" id="dashRefreshBtn" onclick="refreshAllHoldings()" style="font-size:12px;padding:7px 14px;">🔄 Refresh NAVs</button>
+        <div style="display:flex;flex-direction:column;gap:8px;align-items:stretch;">
           <button class="btn btn-primary" onclick="navigate('portfolio'); openAddModal()">＋ Add Investment</button>
+          <button class="btn btn-secondary" id="dm-target-btn" onclick="dashOpenTargetModal()" style="font-size:12px;padding:7px 14px;">🎯 Set target</button>
+        </div>
+      </div>
+
+      <!-- ── Summary tiles (design B) ── -->
+      <style>
+        .dash-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:16px; }
+        .dash-tile { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; }
+        .dash-tile-label { font-size:12px; color:var(--ink3); }
+        .dash-tile-value { font-size:22px; font-weight:700; margin-top:6px; letter-spacing:-0.5px; font-variant-numeric:tabular-nums; color:var(--ink); }
+        .dash-tile-sub { font-size:11px; color:var(--ink3); margin-top:4px; font-variant-numeric:tabular-nums; }
+        .dash-pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; margin-bottom:24px; }
+        .dash-box { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:18px; display:flex; flex-direction:column; gap:12px; }
+        .dash-box-title { font-size:13px; font-weight:600; color:var(--ink); }
+        .dash-alloc-bar { display:flex; height:14px; border-radius:7px; overflow:hidden; gap:2px; background:var(--bg2); }
+        .dash-alloc-legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12px; color:var(--ink3); }
+        .dash-alloc-legend i { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:6px; }
+
+        .dash-top { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:stretch; margin-bottom:12px; }
+        .dash-top .dash-box, .dash-funds-full { min-width:0; }
+        .dash-funds-full { margin-bottom:24px; }
+        .dm-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+        .dm-chip { font-size:11px; padding:3px 10px; border-radius:12px; border:1px solid var(--border); background:transparent; color:var(--ink3); cursor:pointer; }
+        .dm-chip:hover { color:var(--accent); border-color:var(--accent); }
+        .dm-viz { flex:1; display:flex; flex-direction:column; gap:12px; }
+        .dm-stack { display:flex; height:26px; border-radius:7px; overflow:hidden; gap:2px; background:var(--bg2); }
+        .dm-stack span { display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; color:#fff; min-width:0; overflow:hidden; white-space:nowrap; }
+        .dm-stack-t { height:8px; margin-top:6px; }
+        .dm-stack-t span { opacity:0.45; }
+        .dm-tlabel { font-size:10px; color:var(--ink3); margin-top:6px; }
+        .dm-legend { flex:1; display:flex; flex-direction:column; justify-content:space-evenly; gap:8px; }
+        .dm-lr { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,0.7fr); gap:8px; align-items:center; font-size:12px; color:var(--ink); font-variant-numeric:tabular-nums; }
+        .dm-lr.has-t { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,0.6fr) minmax(0,1.6fr); }
+        .dm-dot { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:6px; }
+        .dm-lv { text-align:right; color:var(--ink3); }
+        .dm-lp { text-align:right; font-weight:600; }
+        .dm-lt { text-align:right; font-size:11px; color:var(--ink3); }
+        .dm-editor { display:none; border:1px solid var(--border); border-radius:10px; padding:12px; background:var(--bg2); }
+        .dm-editor-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+        .dm-editor label { font-size:11px; color:var(--ink3); display:block; margin-bottom:4px; }
+        .dm-editor input { width:100%; padding:6px 8px; font-size:13px; }
+        .dm-editor-actions { display:flex; align-items:center; gap:8px; margin-top:10px; flex-wrap:wrap; }
+        .dm-msg { font-size:11px; color:var(--ink3); flex:1; }
+        .dm-fhead, .dm-fr { display:grid; grid-template-columns:minmax(0,2.8fr) minmax(0,0.9fr) minmax(0,1fr) minmax(0,1fr); gap:10px; align-items:center; }
+        .dm-fhead { font-size:11px; color:var(--ink3); padding:4px 0 8px; border-bottom:1px solid var(--border); }
+        .dm-fr { min-height:48px; border-bottom:1px solid var(--bg2); font-size:12px; color:var(--ink); font-variant-numeric:tabular-nums; }
+        .dm-fr:last-child { border-bottom:none; }
+        .dm-fname { min-width:0; overflow:hidden; text-overflow:ellipsis; line-height:1.35; }
+        .dm-ftype { display:inline-block; font-size:10px; padding:1px 6px; border-radius:4px; }
+        .dm-r { text-align:right; }
+        .dm-share { display:flex; align-items:center; justify-content:flex-end; gap:6px; }
+        .dm-sbar { width:40px; height:5px; border-radius:3px; background:var(--bg2); overflow:hidden; flex-shrink:0; }
+        .dm-sbar i { display:block; height:100%; background:var(--accent); }
+        @media (max-width:900px) { .dash-top { grid-template-columns:1fr; } }
+        @media (max-width:700px) {
+          .dm-editor-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+          .dm-fhead, .dm-fr { grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr); }
+          .dm-fhead .dm-c-type, .dm-fr .dm-c-type { display:none; }
+          .dm-lr.has-t { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,0.6fr); }
+          .dm-lr.has-t .dm-lt { grid-column:1 / -1; text-align:left; }
+        }
+      </style>
+      <div class="dash-tiles">
+        <div class="dash-tile"><div class="dash-tile-label">Current value</div><div class="dash-tile-value" id="dt-value">&#8377;0</div><div class="dash-tile-sub" id="dt-value-sub">&nbsp;</div></div>
+        <div class="dash-tile"><div class="dash-tile-label">Invested</div><div class="dash-tile-value" id="dt-invested">&#8377;0</div><div class="dash-tile-sub" id="dt-invested-sub">&nbsp;</div></div>
+        <div class="dash-tile"><div class="dash-tile-label">Total gain</div><div class="dash-tile-value" id="dt-pnl">&#8377;0</div><div class="dash-tile-sub" id="dt-pnl-sub">&nbsp;</div></div>
+        <div class="dash-tile"><div class="dash-tile-label">XIRR</div><div class="dash-tile-value" id="dt-xirr">&mdash;</div><div class="dash-tile-sub">annualised</div></div>
+      </div>
+      <div class="dash-pair" style="display:none;">
+        <div class="dash-box">
+          <div class="dash-box-title">Allocation</div>
+          <div class="dash-alloc-bar" id="dt-alloc-bar"></div>
+          <div class="dash-alloc-legend" id="dt-alloc-legend"></div>
+        </div>
+        <div class="dash-box">
+          <div class="dash-box-title">Best performer</div>
+          <div id="dt-best" style="display:flex;justify-content:space-between;align-items:center;gap:12px;"></div>
+        </div>
+      </div>
+
+      <div class="dash-top">
+        <div class="dash-box">
+          <div class="dm-head"><div class="dash-box-title">Asset allocation</div></div>
+          <div class="dm-viz" id="dm-asset-viz"></div>
+        </div>
+        <div class="dash-box">
+          <div class="dm-head"><div class="dash-box-title">Market cap mix</div></div>
+          <div class="dm-viz" id="dm-cap-viz"></div>
+        </div>
+      </div>
+      <div class="dash-box dash-funds-full">
+        <div class="dm-head"><div class="dash-box-title">Your funds</div><button class="dm-chip" onclick="navigate('portfolio')">View all &rarr;</button></div>
+        <div>
+          <div class="dm-fhead"><span>Fund</span><span class="dm-c-type">Type</span><span class="dm-r">Invested</span><span class="dm-r">Value</span></div>
+          <div id="dm-funds-rows"></div>
         </div>
       </div>
 
       <!-- ── Market Cap Mix Card ── -->
-      <div id="portfolio-pulse" class="card" style="margin-bottom:24px;">
+      <div id="portfolio-pulse" class="card" style="margin-bottom:24px;display:none;">
         <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;">
           <div class="card-title">Market Cap Mix</div>
           <div style="text-align:right;">
@@ -3450,7 +3544,7 @@ body.dark .sidebar{background:#141418;border-right:1px solid #26262e}
         </div>
       </div>
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px;" id="dash-charts-row">
+      <div style="display:none;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px;" id="dash-charts-row">
         <div class="card">
           <div class="card-header">
             <div class="card-title" id="donut-card-title">Allocation by Fund</div>
@@ -3483,7 +3577,7 @@ body.dark .sidebar{background:#141418;border-right:1px solid #26262e}
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" style="display:none;">
         <div class="card-header">
           <div class="card-title">Top Holdings</div>
           <button class="btn btn-secondary btn-sm" onclick="navigate('portfolio')">View All →</button>
@@ -3686,6 +3780,40 @@ body.dark .sidebar{background:#141418;border-right:1px solid #26262e}
 </div>
 
 <!-- ADD INVESTMENT MODAL -->
+<!-- Asset allocation target modal -->
+<div class="modal-overlay" id="dmTargetModal" onclick="if(event.target===this)dashCloseTargetModal()">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-header">
+      <div class="modal-title">Asset allocation target</div>
+      <button class="btn-icon" onclick="dashCloseTargetModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="dmt-presets" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;">
+        <button type="button" class="dm-chip" onclick="dashTgtPreset([80,10,5,5])">Aggressive</button>
+        <button type="button" class="dm-chip" onclick="dashTgtPreset([60,25,10,5])">Balanced</button>
+        <button type="button" class="dm-chip" onclick="dashTgtPreset([35,45,15,5])">Conservative</button>
+        <button type="button" class="dm-chip" onclick="dashTgtPreset([100,0,0,0])">All equity</button>
+      </div>
+
+      <div id="dmt-rows"></div>
+
+      <div style="margin-top:16px;">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink3);margin-bottom:4px;"><span>Target mix</span><span id="dmt-total">Total 0%</span></div>
+        <div class="dm-stack" id="dmt-prev-t"></div>
+        <div style="font-size:11px;color:var(--ink3);margin:10px 0 4px;">Current mix</div>
+        <div class="dm-stack" id="dmt-prev-c"></div>
+      </div>
+
+      <div class="dm-msg" id="dm-tgt-msg" style="margin-top:12px;min-height:16px;color:var(--red);"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap;">
+        <button class="btn btn-secondary btn-sm" onclick="dashClearTargets()">Clear target</button>
+        <button class="btn btn-secondary btn-sm" onclick="dashCloseTargetModal()">Cancel</button>
+        <button class="btn btn-primary btn-sm" onclick="dashSaveTargets()">Save target</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="addModal">
   <div class="modal">
     <div class="modal-header">
@@ -8065,7 +8193,344 @@ function deleteSingleHolding(id) {
 // ============================================================
 //  DASHBOARD
 // ============================================================
+// ── Dashboard summary tiles (value / invested / P&L / XIRR, allocation bar, best performer) ──
+function calcPortfolioXirrPct(active) {
+  if (!active.length) return NaN;
+  var today = new Date(); today.setHours(0,0,0,0);
+  var flows = active.map(function(h) {
+    var d = new Date(h.date); d.setHours(0,0,0,0);
+    return { t: d.getTime(), v: -Math.abs(h.amount) };
+  });
+  var cur = active.reduce(function(s, h) { return s + h.units * (h.currentNav || h.purchaseNav); }, 0);
+  flows.push({ t: today.getTime(), v: cur });
+  flows.sort(function(a, b) { return a.t - b.t; });
+  var t0 = flows[0].t;
+  var npv = function(r) {
+    return flows.reduce(function(s, c) {
+      var d = Math.pow(1 + r, (c.t - t0) / 86400000 / 365);
+      return s + (isFinite(d) && d !== 0 ? c.v / d : 0);
+    }, 0);
+  };
+  var guesses = [0.1, 0.5, -0.1, 2.0];
+  for (var g = 0; g < guesses.length; g++) {
+    var r = guesses[g], ok = false;
+    for (var i = 0; i < 200; i++) {
+      var a = npv(r), b = npv(r + 1e-7), dv = (b - a) / 1e-7;
+      if (!isFinite(dv) || Math.abs(dv) < 1e-15) break;
+      var rn = r - a / dv;
+      if (!isFinite(rn)) break;
+      if (Math.abs(rn - r) < 1e-10) { r = rn; ok = true; break; }
+      r = Math.max(-0.9999, Math.min(500, rn));
+    }
+    if (ok && isFinite(r) && r > -1 && Math.abs(npv(r)) < 1) return r * 100;
+  }
+  return NaN;
+}
+
+function renderDashTiles() {
+  var set = function(id, txt, color) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = txt;
+    if (color !== undefined) el.style.color = color;
+  };
+  var active = holdings.filter(function(h) { return h.type !== 'Sell'; });
+  var invested = active.reduce(function(s, h) { return s + h.amount; }, 0);
+  var value = active.reduce(function(s, h) { return s + h.units * (h.currentNav || h.purchaseNav); }, 0);
+  var pnl = value - invested;
+  var pct = invested > 0 ? pnl / invested * 100 : 0;
+  var up = pnl >= 0;
+  var amcs = {};
+  active.forEach(function(h) { amcs[getAmcName(h.schemeName)] = 1; });
+  var nAmc = Object.keys(amcs).length;
+
+  set('dt-value', '\u20b9' + fmt(value));
+  set('dt-value-sub', active.length ? (nAmc + (nAmc === 1 ? ' AMC' : ' AMCs')) : '\u00a0');
+  set('dt-invested', '\u20b9' + fmt(invested));
+  set('dt-invested-sub', active.length ? (active.length + ' transactions') : '\u00a0');
+  set('dt-pnl', (up ? '+' : '-') + '\u20b9' + fmt(Math.abs(pnl)), up ? 'var(--green)' : 'var(--red)');
+  set('dt-pnl-sub', invested > 0 ? ((up ? '+' : '-') + Math.abs(pct).toFixed(1) + '% absolute') : '\u00a0');
+
+  var x = calcPortfolioXirrPct(active);
+  if (isFinite(x)) set('dt-xirr', (x >= 0 ? '+' : '') + x.toFixed(1) + '%', x >= 0 ? 'var(--green)' : 'var(--red)');
+  else set('dt-xirr', '\u2014', '');
+
+  // Allocation bar by asset type (share of current value)
+  var bar = document.getElementById('dt-alloc-bar');
+  var leg = document.getElementById('dt-alloc-legend');
+  if (bar && leg) {
+    var byType = {};
+    active.forEach(function(h) {
+      var t = classifyHoldingType(h.schemeName);
+      byType[t] = (byType[t] || 0) + h.units * (h.currentNav || h.purchaseNav);
+    });
+    var types = Object.keys(byType).filter(function(t) { return byType[t] > 0; })
+      .sort(function(a, b) { return byType[b] - byType[a]; });
+    if (!types.length || value <= 0) {
+      bar.innerHTML = '';
+      leg.innerHTML = '<span>No holdings yet</span>';
+    } else {
+      bar.innerHTML = types.map(function(t) {
+        return '<div title="' + t + '" style="flex:' + byType[t] + ';background:' + (ASSET_TYPE_COLORS[t] || '#94a3b8') + ';"></div>';
+      }).join('');
+      leg.innerHTML = types.map(function(t) {
+        return '<span><i style="background:' + (ASSET_TYPE_COLORS[t] || '#94a3b8') + ';"></i>' + t + ' ' + (byType[t] / value * 100).toFixed(1) + '%</span>';
+      }).join('');
+    }
+  }
+
+  // Best performer (by return on invested amount)
+  var best = document.getElementById('dt-best');
+  if (best) {
+    var byFund = {};
+    active.forEach(function(h) {
+      if (!byFund[h.schemeCode]) byFund[h.schemeCode] = { name: h.schemeName, inv: 0, cur: 0 };
+      byFund[h.schemeCode].inv += h.amount;
+      byFund[h.schemeCode].cur += h.units * (h.currentNav || h.purchaseNav);
+    });
+    var list = Object.values(byFund).filter(function(f) { return f.inv > 0; })
+      .map(function(f) { return { name: f.name, pnl: f.cur - f.inv, pct: (f.cur - f.inv) / f.inv * 100 }; })
+      .sort(function(a, b) { return b.pct - a.pct; });
+    if (!list.length) {
+      best.innerHTML = '<span style="font-size:13px;color:var(--ink3);">No holdings yet</span>';
+    } else {
+      var f = list[0], u = f.pct >= 0, col = u ? 'var(--green)' : 'var(--red)';
+      best.innerHTML = '<div style="min-width:0;"><div style="font-size:14px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + f.name + '</div>'
+        + '<div style="font-size:12px;color:var(--ink3);margin-top:2px;">' + (u ? '+' : '-') + '\u20b9' + fmt(Math.abs(f.pnl)) + '</div></div>'
+        + '<div style="font-size:14px;font-weight:700;color:' + col + ';font-variant-numeric:tabular-nums;white-space:nowrap;">' + (u ? '+' : '-') + Math.abs(f.pct).toFixed(1) + '%</div>';
+    }
+  }
+}
+
+// ── Dashboard main row: allocation bars (with optional target) + funds table ──
+var DASH_ALLOC_TYPES = ['Equity', 'Debt', 'Hybrid', 'Gold/Other'];
+var DASH_ALLOC_COLORS = { 'Equity': '#3fae84', 'Debt': '#5b86d6', 'Hybrid': '#d9a441', 'Gold/Other': '#8b8fa3' };
+var DASH_CAP_COLORS = { 'Large Cap': '#3fae84', 'Mid Cap': '#9a86cf', 'Small Cap': '#d98a6c', 'Debt': '#5b86d6', 'Others': '#8b8fa3' };
+var DASH_TYPE_CHIP = {
+  'Equity': 'background:rgba(63,174,132,0.16);color:#3fae84;',
+  'Debt': 'background:rgba(91,134,214,0.16);color:#5b86d6;',
+  'Hybrid': 'background:rgba(217,164,65,0.16);color:#d9a441;',
+  'Gold/Other': 'background:rgba(139,143,163,0.16);color:#8b8fa3;'
+};
+
+function dashAllocBucket(schemeName) {
+  var t = classifyHoldingType(schemeName);
+  return t === 'Index/ETF' ? 'Equity' : t;
+}
+
+function dashGetTargets() {
+  try {
+    var t = JSON.parse(localStorage.getItem('mft_alloc_targets'));
+    if (t && typeof t === 'object') return t;
+  } catch (e) {}
+  return null;
+}
+
+function dashCurrentMix() {
+  var active = holdings.filter(function(h) { return h.type !== 'Sell'; });
+  var by = {}, total = 0;
+  active.forEach(function(h) {
+    var v = h.units * (h.currentNav || h.purchaseNav);
+    var k = dashAllocBucket(h.schemeName);
+    by[k] = (by[k] || 0) + v; total += v;
+  });
+  var out = {};
+  DASH_ALLOC_TYPES.forEach(function(k) { out[k] = total > 0 ? (by[k] || 0) / total * 100 : 0; });
+  return out;
+}
+
+function dashOpenTargetModal() {
+  var ov = document.getElementById('dmTargetModal');
+  if (!ov) return;
+  var t = dashGetTargets() || {};
+  var cur = dashCurrentMix();
+  var rows = document.getElementById('dmt-rows');
+  rows.innerHTML = DASH_ALLOC_TYPES.map(function(k, i) {
+    var v = t[k] ? t[k] : 0;
+    return '<div style="display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr) 64px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bg2);">'
+      + '<div style="font-size:13px;color:var(--ink);"><span class="dm-dot" style="background:' + DASH_ALLOC_COLORS[k] + ';"></span>' + k + '</div>'
+      + '<input type="range" min="0" max="100" step="1" id="dmt-sl-' + i + '" value="' + v + '" oninput="dashTgtSync(' + i + ',true)" style="width:100%;accent-color:' + DASH_ALLOC_COLORS[k] + ';padding:0;">'
+      + '<input type="number" min="0" max="100" step="any" id="dm-tgt-' + i + '" value="' + (v || '') + '" placeholder="0" oninput="dashTgtSync(' + i + ',false)" style="width:100%;padding:6px 8px;font-size:13px;text-align:right;">'
+      + '</div>';
+  }).join('');
+  var msg = document.getElementById('dm-tgt-msg');
+  if (msg) msg.textContent = '';
+  dashTgtUpdate();
+  ov.classList.add('open');
+}
+
+function dashCloseTargetModal() {
+  var ov = document.getElementById('dmTargetModal');
+  if (ov) ov.classList.remove('open');
+}
+
+function dashTgtSync(i, fromSlider) {
+  var sl = document.getElementById('dmt-sl-' + i), nb = document.getElementById('dm-tgt-' + i);
+  if (fromSlider) nb.value = sl.value === '0' ? '' : sl.value;
+  else sl.value = Math.min(100, Math.max(0, parseFloat(nb.value) || 0));
+  dashTgtUpdate();
+}
+
+function dashTgtPreset(arr) {
+  arr.forEach(function(v, i) {
+    document.getElementById('dm-tgt-' + i).value = v || '';
+    document.getElementById('dmt-sl-' + i).value = v;
+  });
+  dashTgtUpdate();
+}
+
+function dashTgtUpdate() {
+  var cur = dashCurrentMix(), sum = 0, vals = [];
+  DASH_ALLOC_TYPES.forEach(function(k, i) {
+    var v = parseFloat(document.getElementById('dm-tgt-' + i).value);
+    if (!isFinite(v) || v < 0) v = 0;
+    vals.push(v); sum += v;
+    var d = document.getElementById('dmt-diff-' + i);
+    if (d) {
+      var diff = v - cur[k];
+      d.textContent = v > 0 ? '· ' + (diff >= 0 ? '+' : '') + diff.toFixed(1) + '% to target' : '';
+      d.style.color = Math.abs(diff) < 2 ? 'var(--green)' : 'var(--ink3)';
+    }
+  });
+  var tot = document.getElementById('dmt-total');
+  var ok = Math.abs(sum - 100) <= 0.01;
+  tot.textContent = 'Total ' + (Math.round(sum * 10) / 10) + '%' + (ok ? ' ✓' : (sum < 100 ? ' (' + (Math.round((100 - sum) * 10) / 10) + '% left)' : ' (over by ' + (Math.round((sum - 100) * 10) / 10) + '%)'));
+  tot.style.color = ok ? 'var(--green)' : 'var(--red)';
+  var bar = function(id, arr) {
+    var t = arr.reduce(function(a, b) { return a + b; }, 0) || 1;
+    document.getElementById(id).innerHTML = arr.map(function(v, i) {
+      if (v <= 0) return '';
+      var k = DASH_ALLOC_TYPES[i], pct = v / Math.max(t, 100) * 100;
+      return '<span style="width:' + pct + '%;background:' + DASH_ALLOC_COLORS[k] + ';color:' + dashTextOn(DASH_ALLOC_COLORS[k]) + ';">' + (pct >= 9 ? Math.round(v) + '%' : '') + '</span>';
+    }).join('');
+  };
+  bar('dmt-prev-t', vals);
+  bar('dmt-prev-c', DASH_ALLOC_TYPES.map(function(k) { return cur[k]; }));
+  var msg = document.getElementById('dm-tgt-msg');
+  if (msg) msg.textContent = '';
+}
+
+function dashSaveTargets() {
+  var t = {}, sum = 0;
+  DASH_ALLOC_TYPES.forEach(function(k, i) {
+    var inp = document.getElementById('dm-tgt-' + i);
+    var v = inp ? parseFloat(inp.value) : 0;
+    if (!isFinite(v) || v < 0) v = 0;
+    t[k] = v; sum += v;
+  });
+  var msg = document.getElementById('dm-tgt-msg');
+  if (Math.abs(sum - 100) > 0.01) {
+    if (msg) msg.textContent = 'Targets add up to ' + (Math.round(sum * 10) / 10) + '%. They should total 100%.';
+    return;
+  }
+  localStorage.setItem('mft_alloc_targets', JSON.stringify(t));
+  dashCloseTargetModal();
+  renderDashMain();
+}
+
+function dashClearTargets() {
+  localStorage.removeItem('mft_alloc_targets');
+  dashCloseTargetModal();
+  renderDashMain();
+}
+
+function dashTextOn(c) { return ['#f0b429', '#6ee7b7', '#3fae84', '#5b86d6', '#d9a441', '#8b8fa3', '#7cc9a8', '#b7e3d0', '#9a86cf', '#d98a6c'].indexOf(c) >= 0 ? '#14141a' : '#fff'; }
+
+function dashStackViz(items, hasTarget) {
+  var h = '<div><div class="dm-stack">';
+  items.forEach(function(it) {
+    if (it.val <= 0) return;
+    h += '<span style="flex:' + it.pct + ';background:' + it.color + ';color:' + dashTextOn(it.color) + ';" title="' + it.name + ' ' + it.pct.toFixed(1) + '%">' + (it.pct >= 8 ? Math.round(it.pct) + '%' : '') + '</span>';
+  });
+  h += '</div>';
+  if (hasTarget) {
+    h += '<div class="dm-tlabel">Target</div><div class="dm-stack dm-stack-t">';
+    items.forEach(function(it) {
+      if (it.tgt > 0) h += '<span style="flex:' + it.tgt + ';background:' + it.color + ';"></span>';
+    });
+    h += '</div>';
+  }
+  h += '</div><div class="dm-legend">';
+  items.forEach(function(it) {
+    h += '<div class="dm-lr' + (hasTarget ? ' has-t' : '') + '">'
+      + '<span><i class="dm-dot" style="background:' + it.color + ';"></i>' + it.name + '</span>'
+      + '<span class="dm-lv">\u20b9' + fmt(it.val) + '</span>'
+      + '<span class="dm-lp">' + it.pct.toFixed(1) + '%</span>';
+    if (hasTarget) {
+      var d = it.pct - it.tgt;
+      var note = Math.abs(d) < 0.5 ? 'On target (' + it.tgt.toFixed(0) + '%)'
+        : 'Target ' + it.tgt.toFixed(0) + '% &middot; ' + Math.abs(d).toFixed(1) + '% ' + (d > 0 ? 'above' : 'below');
+      h += '<span class="dm-lt">' + note + '</span>';
+    }
+    h += '</div>';
+  });
+  return h + '</div>';
+}
+
+function renderDashMain() {
+  var assetEl = document.getElementById('dm-asset-viz');
+  var capEl = document.getElementById('dm-cap-viz');
+  var fundsEl = document.getElementById('dm-funds-rows');
+  if (!assetEl || !capEl || !fundsEl) return;
+  var active = holdings.filter(function(h) { return h.type !== 'Sell'; });
+  var cv = function(h) { return h.units * (h.currentNav || h.purchaseNav); };
+  var total = active.reduce(function(s, h) { return s + cv(h); }, 0);
+  var empty = '<div style="font-size:13px;color:var(--ink3);">No holdings yet</div>';
+
+  var btn = document.getElementById('dm-target-btn');
+  var targets = dashGetTargets();
+  if (btn) btn.textContent = targets ? '🎯 Edit target' : '🎯 Set target';
+
+  if (!active.length || total <= 0) {
+    assetEl.innerHTML = empty; capEl.innerHTML = empty;
+    fundsEl.innerHTML = '<div class="empty"><div class="empty-icon">\ud83d\udcbc</div><div class="empty-sub">No investments yet. Add your first fund!</div></div>';
+    return;
+  }
+
+  var byAsset = {};
+  active.forEach(function(h) {
+    var k = dashAllocBucket(h.schemeName);
+    byAsset[k] = (byAsset[k] || 0) + cv(h);
+  });
+  var aItems = DASH_ALLOC_TYPES.filter(function(k) {
+    return (byAsset[k] || 0) > 0 || (targets && targets[k] > 0);
+  }).map(function(k) {
+    var v = byAsset[k] || 0;
+    return { name: k, color: DASH_ALLOC_COLORS[k] || '#94a3b8', val: v, pct: v / total * 100, tgt: targets ? (targets[k] || 0) : 0 };
+  });
+  assetEl.innerHTML = dashStackViz(aItems, !!targets);
+
+  var byCap = {};
+  active.forEach(function(h) {
+    var k = classifyMarketCap(h.schemeName);
+    byCap[k] = (byCap[k] || 0) + cv(h);
+  });
+  var cItems = ['Large Cap', 'Mid Cap', 'Small Cap', 'Debt', 'Others'].filter(function(k) { return (byCap[k] || 0) > 0; })
+    .map(function(k) { return { name: k, color: DASH_CAP_COLORS[k] || '#94a3b8', val: byCap[k], pct: byCap[k] / total * 100, tgt: 0 }; });
+  capEl.innerHTML = dashStackViz(cItems, false);
+
+  var byFund = {};
+  active.forEach(function(h) {
+    if (!byFund[h.schemeCode]) byFund[h.schemeCode] = { name: h.schemeName, inv: 0, val: 0 };
+    byFund[h.schemeCode].inv += h.amount;
+    byFund[h.schemeCode].val += cv(h);
+  });
+  var list = Object.keys(byFund).map(function(c) { return byFund[c]; })
+    .sort(function(a, b) { return b.val - a.val; }).slice(0, 8);
+  fundsEl.innerHTML = list.map(function(f) {
+    var bucket = dashAllocBucket(f.name);
+    return '<div class="dm-fr">'
+      + '<div class="dm-fname">' + fundNameHtml(f.name.split(' - ')[0], { size: 13, maxWords: 7 }) + '</div>'
+      + '<span class="dm-c-type"><span class="dm-ftype" style="' + (DASH_TYPE_CHIP[bucket] || '') + '">' + bucket + '</span></span>'
+      + '<span class="dm-r">\u20b9' + fmt(f.inv) + '</span>'
+      + '<span class="dm-r">\u20b9' + fmt(f.val) + '</span>'
+      + '</div>';
+  }).join('');
+}
+
 function renderDashboard() {
+  renderDashTiles();
+  try { renderDashMain(); } catch (e) { console.error(e); }
   const activeHoldings = holdings.filter(h => h.type !== 'Sell');
   const totalInvested = activeHoldings.reduce((s, h) => s + h.amount, 0);
   const currentValue = activeHoldings.reduce((s, h) => s + (h.units * (h.currentNav || h.purchaseNav)), 0);
@@ -8368,6 +8833,7 @@ const FUND_BRAND_COLORS = {
   'samco': '#e91e63',          // SAMCO - pink
   'trust mf': '#795548',       // Trust MF - brown
   'lic': '#1b5e20',            // LIC - dark green
+  'abakkus': '#F4A261',        // Abakkus - light orange
 };
 
 // Asset-type colors — matching dashboard allocation % donut exactly
@@ -8768,11 +9234,11 @@ function classifyMarketCap(schemeName) {
 }
 
 const CAP_COLORS = {
-  'Large Cap': '#22c55e',  // green
-  'Mid Cap':   '#f0b429',  // gold
-  'Small Cap': '#f97316',  // orange
+  'Large Cap': '#3fae84',  // muted green
+  'Mid Cap':   '#9a86cf',  // muted purple
+  'Small Cap': '#d98a6c',  // muted coral
   'Debt':      '#3b82f6',  // blue
-  'Others':    '#6ee7b7',  // teal
+  'Others':    '#8b8fa3',  // slate grey
 };
 
 // Stores segment data for click hit-testing
@@ -9245,10 +9711,20 @@ function drawPnlDonut() {
     legend.innerHTML = ''; return;
   }
 
-  // Draw segments (sized by current value, exactly like allocation chart)
+  // Draw segments sized by P&L magnitude (a loss still gets a slice, coloured by its brand colour).
+  // Entries with ~zero P&L (< ₹0.5) get no slice, but stay in the legend.
+  var sliceEntries = entries.filter(function(e) { return Math.abs(e.pnl) >= 0.5; });
+  var sliceTotal = sliceEntries.reduce(function(s, e) { return s + Math.abs(e.pnl); }, 0);
+  if (sliceTotal === 0) {
+    ctx.beginPath();
+    ctx.arc(CX, CY, OUTER, 0, Math.PI * 2);
+    ctx.arc(CX, CY, INNER, Math.PI * 2, 0, true);
+    ctx.fillStyle = isDark ? '#2e2e3a' : '#e8e3dc';
+    ctx.fill();
+  }
   var startAngle = -Math.PI / 2;
-  entries.forEach(function(e, i) {
-    var slice = (e.value / total) * Math.PI * 2;
+  sliceEntries.forEach(function(e, i) {
+    var slice = (Math.abs(e.pnl) / sliceTotal) * Math.PI * 2;
     var gapAdj = slice > GAP ? GAP / 2 : 0;
     var a0 = startAngle + gapAdj;
     var a1 = startAngle + slice - gapAdj;
@@ -9262,7 +9738,7 @@ function drawPnlDonut() {
     var normEnd = normStart + slice;
     pnlDonutSegments.push({
       name: e.name, value: e.value, pnl: e.pnl, color: e.color,
-      valuePct: (e.value / total * 100).toFixed(1),
+      valuePct: (Math.abs(e.pnl) / sliceTotal * 100).toFixed(1),
       pct: e.invested > 0 ? (e.pnl / e.invested * 100).toFixed(1) : '0.0',
       startAngle: normStart < 0 ? normStart + Math.PI * 2 : normStart,
       endAngle: normEnd < 0 ? normEnd + Math.PI * 2 : normEnd
@@ -10467,9 +10943,9 @@ var appCalc=`<!DOCTYPE html>
   .lb-chip.on { background: rgba(0,212,170,0.15); border-color: #00d4aa; }
   .lb-group { margin-top: 12px; }
   .lb-hint { font-size: 11px; color: #64748b; margin-top: 5px; }
-  .yb-wrap .gtbl, #swp-table-wrap .gtbl, #swp2-table-wrap .gtbl { table-layout: fixed; }
-  .yb-wrap .gtbl thead th:first-child, .yb-wrap .gtbl td:first-child, .yb-wrap .gtbl tfoot td:first-child, #swp-table-wrap .gtbl thead th:first-child, #swp-table-wrap .gtbl td:first-child, #swp2-table-wrap .gtbl thead th:first-child, #swp2-table-wrap .gtbl td:first-child { text-align: center; }
-  .yb-wrap .gtbl th, .yb-wrap .gtbl td, #swp-table-wrap .gtbl th, #swp-table-wrap .gtbl td, #swp2-table-wrap .gtbl th, #swp2-table-wrap .gtbl td { text-align: center; }
+  .yb-wrap .gtbl, #swp-table-wrap .gtbl, #swp2-table-wrap .gtbl, #fire-table-wrap .gtbl { table-layout: fixed; }
+  .yb-wrap .gtbl thead th:first-child, .yb-wrap .gtbl td:first-child, .yb-wrap .gtbl tfoot td:first-child, #swp-table-wrap .gtbl thead th:first-child, #swp-table-wrap .gtbl td:first-child, #swp2-table-wrap .gtbl thead th:first-child, #swp2-table-wrap .gtbl td:first-child, #fire-table-wrap .gtbl thead th:first-child, #fire-table-wrap .gtbl td:first-child { text-align: center; }
+  .yb-wrap .gtbl th, .yb-wrap .gtbl td, #swp-table-wrap .gtbl th, #swp-table-wrap .gtbl td, #swp2-table-wrap .gtbl th, #swp2-table-wrap .gtbl td, #fire-table-wrap .gtbl th, #fire-table-wrap .gtbl td { text-align: center; }
   .gtbl .col-green { color: #34d399; }
   .gtbl .col-amber { color: #fbbf24; }
   .gtbl .col-red   { color: #f87171; }
@@ -10627,6 +11103,7 @@ body{background:#141418}
       <button class="tab-btn" data-calc="lumpsum" onclick="switchTab('lumpsum')">Goal Lumpsum</button>
       <button class="tab-btn" data-calc="goal-stepup-lumpsum" onclick="switchTab('goal-stepup-lumpsum')">Goal Step-Up + Lumpsum</button>
       <button class="tab-btn" data-calc="retirement" onclick="switchTab('retirement')">Retirement</button>
+      <button class="tab-btn" data-calc="fire" onclick="switchTab('fire')">FIRE</button>
       <button class="tab-btn" data-calc="master-planner" onclick="switchTab('master-planner')">Master Planner</button>
       <button class="tab-btn" data-calc="goal" onclick="switchTab('goal')">Goal</button>
     </div>
@@ -10972,6 +11449,115 @@ body{background:#141418}
         <div class="result-row">
           <span class="result-label"><span class="dot" style="background:#fbcfe8"></span>Lump Sum Option</span>
           <span class="result-value" id="ret-out-ls"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======= FIRE / FAT FIRE ======= -->
+  <div class="calc-card hidden" id="calc-fire">
+    <div class="card-header">
+      <div class="card-icon" style="background:rgba(251,146,60,0.15)">🔥</div>
+      <div>
+        <div class="card-title" id="fire-title">FIRE</div>
+        <div class="card-desc" id="fire-desc">Corpus needed to retire early on a safe withdrawal rate</div>
+      </div>
+      <span class="yb-tgl" id="fire-fat-tgl" role="switch" tabindex="0" aria-checked="false" onclick="fireToggleFat()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();fireToggleFat();}" style="margin-left:auto;"><span>Fat FIRE</span><i class="sw"></i></span>
+    </div>
+    <div class="card-body">
+      <div class="input-grid">
+        <div class="input-group">
+          <label>Current Age</label>
+          <input type="number" id="fire-age" value="27" min="0" oninput="if(this.value<0)this.value=0">
+        </div>
+        <div class="input-group">
+          <label>Retire At</label>
+          <input type="number" id="fire-ret" value="45" min="0" oninput="if(this.value<0)this.value=0">
+        </div>
+        <div class="input-group">
+          <label>₹ Expenses / Month</label>
+          <div class="input-wrap"><span class="prefix">₹</span><input type="text" inputmode="numeric" id="fire-exp" value="15,000" oninput="fmtInput(this)"></div>
+        </div>
+        <div class="input-group">
+          <label>Inflation (%)</label>
+          <div class="input-wrap"><input type="number" class="no-prefix" id="fire-inf" value="6" step="0.1" min="0" oninput="if(this.value<0)this.value=0"></div>
+        </div>
+        <div class="input-group">
+          <label>Withdrawal Rate (%)</label>
+          <div class="input-wrap"><input type="number" class="no-prefix" id="fire-swr" value="4" step="0.1" min="0" oninput="if(this.value<0)this.value=0"></div>
+        </div>
+        <div class="input-group">
+          <label>₹ Current Corpus</label>
+          <div class="input-wrap"><span class="prefix">₹</span><input type="text" inputmode="numeric" id="fire-corpus" value="1,00,000" oninput="fmtInput(this)"></div>
+        </div>
+        <div class="input-group">
+          <label>₹ Monthly SIP</label>
+          <div class="input-wrap"><span class="prefix">₹</span><input type="text" inputmode="numeric" id="fire-sip" value="20,000" oninput="fmtInput(this)"></div>
+        </div>
+        <div class="input-group">
+          <label>Step-Up (%/yr)</label>
+          <div class="input-wrap"><input type="number" class="no-prefix" id="fire-step" value="10" step="0.1" min="0" oninput="if(this.value<0)this.value=0"></div>
+        </div>
+        <div class="input-group">
+          <label>ROI Before FIRE (%)</label>
+          <div class="input-wrap"><input type="number" class="no-prefix" id="fire-roi" value="12" step="0.1" min="0" oninput="if(this.value<0)this.value=0"></div>
+        </div>
+      </div>
+      <button class="calc-btn" onclick="calcFIRE()">Calculate</button>
+      <div id="fire-err" style="font-size:12px;color:#f87171;margin-top:8px;"></div>
+      <div class="results hidden" id="fire-results">
+        <div class="result-row hidden" id="fire-row-total">
+          <span class="result-label"><span class="dot" style="background:#00d4aa"></span><span>Fat FIRE Number</span></span>
+          <span class="result-value" id="fire-out-total"></span>
+        </div>
+        <div class="result-row">
+          <span class="result-label"><span class="dot" style="background:#a78bfa"></span><span id="fire-lbl-core">FIRE Corpus Needed</span></span>
+          <span class="result-value" id="fire-out-core"></span>
+        </div>
+        <div class="result-row hidden" id="fire-row-buf">
+          <span class="result-label"><span class="dot" style="background:#f87171"></span><span>Safety Buffer (3 yrs spend)</span></span>
+          <span class="result-value" id="fire-out-buf"></span>
+        </div>
+        <div class="result-row">
+          <span class="result-label"><span class="dot" style="background:#fbbf24"></span><span>Annual Expense at Retirement</span></span>
+          <span class="result-value" id="fire-out-aexp"></span>
+        </div>
+        <div class="result-row">
+          <span class="result-label"><span class="dot" style="background:#fb923c"></span><span>Monthly Expense at Retirement</span></span>
+          <span class="result-value" id="fire-out-exp"></span>
+        </div>
+        <div class="result-row">
+          <span class="result-label"><span class="dot" style="background:#60a5fa"></span><span>Projected Corpus at Retirement</span></span>
+          <span class="result-value" id="fire-out-proj"></span>
+        </div>
+        <div class="result-row">
+          <span class="result-label"><span class="dot" style="background:#34d399"></span><span>Surplus / Shortfall</span></span>
+          <span class="result-value" id="fire-out-d"></span>
+        </div>
+        <div class="result-row">
+          <span class="result-label"><span class="dot" style="background:#c4b5fd"></span><span>Monthly SIP Required</span></span>
+          <span class="result-value" id="fire-out-s"></span>
+        </div>
+        <div class="result-row">
+          <span class="result-label"><span class="dot" style="background:#fbcfe8"></span><span id="fire-lbl-age">Earliest FIRE Age</span></span>
+          <span class="result-value" id="fire-out-a"></span>
+        </div>
+      </div>
+      <div class="growth-table-wrap hidden" id="fire-table-wrap">
+        <div class="growth-table-title">Year-by-Year Breakdown</div>
+        <div class="gtbl-scroll">
+          <table class="gtbl">
+            <thead>
+              <tr>
+                <th>Year</th>
+                <th>Age</th>
+                <th>SIP / Yr</th>
+                <th>Growth</th>
+                <th>Corpus</th>
+              </tr>
+            </thead>
+            <tbody id="fire-tbody"></tbody>
+          </table>
         </div>
       </div>
     </div>
@@ -12083,7 +12669,7 @@ const allCalcs = [
   'sip-returns','lumpsum-returns','stepup-returns','cagr','time-duration',
   'wealth-20x','swp','inflation-calc',
   'future-to-present','present-to-future','sip','stepup','lumpsum','goal-stepup-lumpsum',
-  'stepup-lumpsum-returns','retirement','master-planner','goal'
+  'stepup-lumpsum-returns','retirement','fire','master-planner','goal'
 ];
 
 function switchCalc() {
@@ -12138,6 +12724,7 @@ function resetAllCalcs() {
     if (d[0].type === 'range' || d[0].tagName === 'SELECT') d[0].dispatchEvent(new Event(d[0].tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
   });
   if (typeof fvpvSet === 'function') fvpvSet('ptf');
+  if (typeof fireReset === 'function') fireReset();
 }
 
 window.addEventListener('message', function (e) {
@@ -12302,6 +12889,132 @@ function swp2RealPaint() {
   }
   if (typeof ybFit === 'function') ybFit(wrap);
 }
+// ---- FIRE / Fat FIRE ----
+window._fireTv = { on: false, inf: 6 };
+window._fireRows = [];
+function fireIsFat() { var t = document.getElementById('fire-fat-tgl'); return !!(t && t.classList.contains('on')); }
+function fireApplyMode() {
+  var fat = fireIsFat();
+  var t = document.getElementById('fire-fat-tgl');
+  t.setAttribute('aria-checked', fat ? 'true' : 'false');
+  document.getElementById('fire-title').textContent = fat ? 'Fat FIRE' : 'FIRE';
+  document.getElementById('fire-desc').textContent = fat
+    ? 'Bigger corpus for a premium lifestyle: lower withdrawal rate plus a safety buffer'
+    : 'Corpus needed to retire early on a safe withdrawal rate';
+  document.getElementById('fire-lbl-core').textContent = fat ? 'Core Corpus' : 'FIRE Corpus Needed';
+  document.getElementById('fire-lbl-age').textContent = fat ? 'Earliest Fat FIRE Age' : 'Earliest FIRE Age';
+  document.getElementById('fire-row-buf').classList.toggle('hidden', !fat);
+  document.getElementById('fire-row-total').classList.toggle('hidden', !fat);
+  document.getElementById('fire-results').classList.add('hidden');
+  document.getElementById('fire-table-wrap').classList.add('hidden');
+}
+function fireToggleFat() {
+  var t = document.getElementById('fire-fat-tgl');
+  t.classList.toggle('on');
+  document.getElementById('fire-swr').value = fireIsFat() ? 3 : 4;
+  fireApplyMode();
+}
+function fireReset() {
+  var t = document.getElementById('fire-fat-tgl');
+  if (t) { t.classList.remove('on'); fireApplyMode(); }
+  window._fireTv = { on: false, inf: 6 };
+  var w = document.getElementById('fire-table-wrap');
+  var ttl = w && w.querySelector('.growth-table-title');
+  if (ttl) { ttl.classList.remove('has-tgl'); ttl.textContent = 'Year-by-Year Breakdown'; }
+}
+function fireSim(c0, sip0, stepR, r, yrs) {
+  var c = c0, sp = sip0, out = [c0];
+  for (var y = 0; y < yrs; y++) {
+    for (var m = 0; m < 12; m++) c = (c + sp) * (1 + r / 12);
+    sp *= (1 + stepR);
+    out.push(c);
+  }
+  return out;
+}
+function fireSolveSip(c0, target, stepR, r, yrs) {
+  if (fireSim(c0, 0, stepR, r, yrs)[yrs] >= target) return 0;
+  var lo = 0, hi = 1e8;
+  for (var i = 0; i < 60; i++) {
+    var mid = (lo + hi) / 2;
+    if (fireSim(c0, mid, stepR, r, yrs)[yrs] >= target) hi = mid; else lo = mid;
+  }
+  return hi;
+}
+function calcFIRE() {
+  var fat = fireIsFat();
+  var age = g('fire-age'), ret = g('fire-ret'), exp = gTxt('fire-exp');
+  var inf = g('fire-inf') / 100, swr = g('fire-swr') / 100;
+  var c0 = gTxt('fire-corpus'), sip = gTxt('fire-sip'), stepR = g('fire-step') / 100, roi = g('fire-roi') / 100;
+  var err = document.getElementById('fire-err');
+  if (!exp) { err.textContent = 'Enter your monthly expenses.'; return; }
+  if (swr <= 0) { err.textContent = 'Withdrawal rate must be above 0.'; return; }
+  if (ret <= age) { err.textContent = 'Retirement age must be above your current age.'; return; }
+  err.textContent = '';
+  var yrs = ret - age;
+  var spendAt = function (y) { return exp * 12 * Math.pow(1 + inf, y); };
+  var coreAt = function (y) { return spendAt(y) / swr; };
+  var needAt = function (y) { return fat ? coreAt(y) + spendAt(y) * 3 : coreAt(y); };
+  var path = fireSim(c0, sip, stepR, roi, 70);
+  var need = needAt(yrs), proj = path[yrs], d = proj - need, first = null;
+  for (var y = 1; y <= 70; y++) { if (path[y] >= needAt(y)) { first = age + y; break; } }
+
+  set('fire-out-aexp', fmt(spendAt(yrs)));
+  set('fire-out-exp', fmt(spendAt(yrs) / 12));
+  set('fire-out-core', fmt(coreAt(yrs)));
+  set('fire-out-buf', fmt(spendAt(yrs) * 3));
+  set('fire-out-total', fmt(need));
+  set('fire-out-proj', fmt(proj));
+  set('fire-out-d', (d >= 0 ? '+' : '-') + fmt(Math.abs(d)));
+  document.getElementById('fire-out-d').style.color = d >= 0 ? '#34d399' : '#f87171';
+  set('fire-out-s', fmt(fireSolveSip(c0, need, stepR, roi, yrs)));
+  set('fire-out-a', first ? 'Age ' + first : 'Not reachable');
+  showResults('fire-results');
+
+  var last = Math.min(70, Math.max(ret, first || 0)), rows = '', sp = sip, y0 = new Date().getFullYear(), tagged = false;
+  window._fireRows = [];
+  for (var k = 1; k <= last - age; k++) {
+    var a = age + k, close = path[k], open = path[k - 1], yearSip = sp * 12, hit = '';
+    if (!tagged && first === a) { tagged = true; hit = ' style="background:rgba(0,212,170,0.12);"'; }
+    rows += '<tr' + hit + '><td class="col-year">' + (y0 + k) + '</td><td>' + a + '</td><td class="col-dim">' + fmt(yearSip) + '</td>'
+      + '<td>' + fmt(close - open - yearSip) + '</td><td>' + fmt(close) + '</td></tr>';
+    window._fireRows.push({ yr: k, close: close });
+    sp *= (1 + stepR);
+  }
+  document.getElementById('fire-tbody').innerHTML = rows;
+  show('fire-table-wrap');
+  fireRealPaint();
+}
+function fireRealPaint() {
+  var wrap = document.getElementById('fire-table-wrap'); if (!wrap) return;
+  var st = window._fireTv, rows = window._fireRows || [];
+  var ttl = wrap.querySelector('.growth-table-title');
+  if (ttl && !ttl.querySelector('.yb-right')) {
+    ttl.classList.add('has-tgl');
+    ttl.innerHTML = '<span>Year-by-Year Breakdown</span><span class="yb-right"><span class="yb-infw' + (st.on ? '' : ' hidden') + '" title="Inflation used to bring future money to today’s value"><input type="number" min="0" step="0.1" value="' + st.inf + '"><i>%</i></span><span class="yb-tgl yb-today' + (st.on ? ' on' : '') + '" role="switch" tabindex="0" aria-checked="' + (st.on ? 'true' : 'false') + '" title="Show a ₹ Real column in today’s money"><span>₹ Real</span><i class="sw"></i></span></span>';
+    var tg = ttl.querySelector('.yb-today'), iw = ttl.querySelector('.yb-infw'), ii = ttl.querySelector('.yb-infw input');
+    var flip = function () {
+      st.on = !st.on; tg.classList.toggle('on', st.on); tg.setAttribute('aria-checked', st.on ? 'true' : 'false');
+      iw.classList.toggle('hidden', !st.on); fireRealPaint();
+    };
+    tg.onclick = flip;
+    tg.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } };
+    ii.oninput = function () { st.inf = parseFloat(ii.value) || 0; fireRealPaint(); };
+  }
+  [].forEach.call(wrap.querySelectorAll('.yb-real'), function (el) { el.parentNode.removeChild(el); });
+  if (st.on && rows.length) {
+    var f = 1 + st.inf / 100;
+    var th = document.createElement('th'); th.className = 'yb-real'; th.textContent = '₹ Real';
+    wrap.querySelector('thead tr').appendChild(th);
+    var trs = wrap.querySelectorAll('tbody tr');
+    for (var i = 0; i < trs.length && i < rows.length; i++) {
+      var td = document.createElement('td'); td.className = 'yb-real col-dim';
+      td.textContent = fmt(rows[i].close / Math.pow(f, rows[i].yr));
+      trs[i].appendChild(td);
+    }
+  }
+  if (typeof ybFit === 'function') ybFit(wrap);
+}
+
 function calcSWP2() {
   const corpus      = gTxt('swp2-corpus');
   const monthlyBase = gTxt('swp2-monthly');
