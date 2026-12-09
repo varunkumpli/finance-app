@@ -3842,8 +3842,8 @@ body.dark .sidebar{background:#141418;border-right:1px solid #26262e}
         <div class="input-group">
           <div class="input-label">Investment Type</div>
           <select id="modalType" style="padding:10px 12px;width:100%;" onchange="onModalTypeChange()">
+            <option value="Lump Sum" selected>Lump Sum</option>
             <option value="SIP">SIP</option>
-            <option value="Lump Sum">Lump Sum</option>
             <option value="Sell" style="color:#ef4444;">Redeem</option>
           </select>
         </div>
@@ -7151,7 +7151,7 @@ function openAddModal(hideFundSearch) {
   document.getElementById('modalNotes').value = '';
   document.getElementById('navFetchStatus').innerHTML = '';
   document.getElementById('navFetchSpinner').style.display = 'none';
-  document.getElementById('modalType').value = 'SIP';
+  document.getElementById('modalType').value = 'Lump Sum';
   onModalTypeChange();
   selectedModalFund = null;
   modalNavCache = {};
