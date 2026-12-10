@@ -11342,7 +11342,7 @@ body{background:#141418}
       <button class="calc-btn" onclick="calcSip()">Calculate</button>
       <div class="results hidden" id="sip-results">
         <div class="result-row">
-          <span class="result-label"><span class="dot" style="background:#00d4aa"></span>Monthly SIP Needed</span>
+          <span class="result-label"><span class="dot" style="background:#00d4aa"></span>Monthly SIP</span>
           <span class="result-value" id="sip-out-sip"></span>
         </div>
         <div class="result-row">
@@ -11384,7 +11384,7 @@ body{background:#141418}
       <button class="calc-btn" onclick="calcStepUp()">Calculate</button>
       <div class="results hidden" id="su-results">
         <div class="result-row">
-          <span class="result-label"><span class="dot" style="background:#00d4aa"></span>Starting Monthly SIP</span>
+          <span class="result-label"><span class="dot" style="background:#00d4aa"></span>Monthly SIP</span>
           <span class="result-value" id="su-out-sip"></span>
         </div>
       </div>
@@ -11464,7 +11464,7 @@ body{background:#141418}
       <button class="calc-btn" onclick="calcGoalStepUpLumpSum()">Calculate</button>
       <div class="results hidden" id="sug-results">
         <div class="result-row">
-          <span class="result-label"><span class="dot" style="background:#00d4aa"></span>Starting Monthly SIP</span>
+          <span class="result-label"><span class="dot" style="background:#00d4aa"></span>Monthly SIP</span>
           <span class="result-value" id="sug-out-sip"></span>
         </div>
         <div class="result-row">
@@ -11555,7 +11555,7 @@ body{background:#141418}
           <span class="result-value" id="ret-out-gap"></span>
         </div>
         <div class="result-row">
-          <span class="result-label"><span class="dot" style="background:#34d399"></span>Monthly SIP Required</span>
+          <span class="result-label"><span class="dot" style="background:#34d399"></span>Monthly SIP</span>
           <span class="result-value" id="ret-out-sip"></span>
         </div>
         <div class="result-row">
@@ -11563,7 +11563,7 @@ body{background:#141418}
           <span class="result-value" id="ret-out-susip"></span>
         </div>
         <div class="result-row">
-          <span class="result-label"><span class="dot" style="background:#fbcfe8"></span>Lump Sum Option</span>
+          <span class="result-label"><span class="dot" style="background:#fbcfe8"></span>Lump Sum</span>
           <span class="result-value" id="ret-out-ls"></span>
         </div>
       </div>
@@ -11651,8 +11651,16 @@ body{background:#141418}
           <span class="result-value" id="fire-out-d"></span>
         </div>
         <div class="result-row">
-          <span class="result-label"><span class="dot" style="background:#c4b5fd"></span><span>Monthly SIP Required</span></span>
+          <span class="result-label"><span class="dot" style="background:#2dd4bf"></span><span>Monthly SIP</span></span>
           <span class="result-value" id="fire-out-s"></span>
+        </div>
+        <div class="result-row">
+          <span class="result-label"><span class="dot" style="background:#c4b5fd"></span><span id="fire-lbl-su">Step-Up SIP</span></span>
+          <span class="result-value" id="fire-out-su"></span>
+        </div>
+        <div class="result-row">
+          <span class="result-label"><span class="dot" style="background:#f9a8d4"></span><span>Lump Sum</span></span>
+          <span class="result-value" id="fire-out-ls"></span>
         </div>
         <div class="result-row">
           <span class="result-label"><span class="dot" style="background:#fbcfe8"></span><span id="fire-lbl-age">Earliest FIRE Year</span></span>
@@ -11760,10 +11768,6 @@ body{background:#141418}
           <span class="result-label"><span class="dot" style="background:#60a5fa"></span>Total Invested (SIP)</span>
           <span class="result-value" id="mp-out-inv"></span>
         </div>
-        <div class="result-row">
-          <span class="result-label"><span class="dot" style="background:#34d399"></span>Real Value at Age 90</span>
-          <span class="result-value" id="mp-out-real"></span>
-        </div>
       </div>
     </div>
   </div>
@@ -11807,7 +11811,7 @@ body{background:#141418}
       <button class="calc-btn" onclick="calcGoal()">Calculate</button>
       <div class="results hidden" id="goal-results">
         <div class="result-row">
-          <span class="result-label"><span class="dot" style="background:#00d4aa"></span>Future Value Needed</span>
+          <span class="result-label"><span class="dot" style="background:#00d4aa"></span>Future Value</span>
           <span class="result-value" id="goal-out-fv"></span>
         </div>
         <div class="result-row">
@@ -12647,7 +12651,6 @@ function calcMasterPlanner() {
   set('mp-out-first', fmt(R.exp));
   set('mp-out-depl', R.depleted ? ('Age ' + R.depAge + ' (' + (R.depAge - R.sa) + ' yrs)') : 'Safe at 90+');
   set('mp-out-inv', fmt(R.invested));
-  set('mp-out-real', R.last.age >= 90 ? fmt(R.last.real) : '-');
   var d = document.getElementById('mp-out-depl');
   if (d) d.style.color = !R.depleted ? '#34d399' : (R.depAge < 60 ? '#f87171' : (R.depAge < 75 ? '#fb923c' : '#fbbf24'));
   showResults('mp-results');
@@ -13061,7 +13064,12 @@ function calcFIRE() {
   set('fire-out-proj', fmt(proj));
   set('fire-out-d', (d >= 0 ? '+' : '-') + fmt(Math.abs(d)));
   document.getElementById('fire-out-d').style.color = d >= 0 ? '#34d399' : '#f87171';
-  set('fire-out-s', fmt(fireSolveSip(c0, need, stepR, roi, yrs)));
+  // Flat monthly SIP, step-up SIP (first-year amount) and one-time lump sum — each alone closes the gap on top of the current corpus
+  set('fire-out-s', fmt(fireSolveSip(c0, need, 0, roi, yrs)));
+  set('fire-lbl-su', 'Step-Up SIP (' + g('fire-step') + '%)');
+  set('fire-out-su', fmt(fireSolveSip(c0, need, stepR, roi, yrs)));
+  var grownC0 = fireSim(c0, 0, 0, roi, yrs)[yrs];
+  set('fire-out-ls', fmt(Math.max(0, need - grownC0) / Math.pow(1 + roi / 12, 12 * yrs)));
   var fireB = (window._ytAge && window._ytAge.fire) ? window._ytAge.fire.B : 2000;
   set('fire-out-a', first ? String(fireB + first) : 'Not reachable');
   showResults('fire-results');
