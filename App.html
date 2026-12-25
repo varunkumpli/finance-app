@@ -1186,7 +1186,7 @@ function gFmt(v) {
 
 function gSIP(rem, roi, mo) {
   if(mo<=0||rem<=0) return 0;
-  const r=roi/100/12;
+  const r=(Math.pow(1 + roi/100, 1 / 12) - 1);
   return r===0?rem/mo:rem*r/((Math.pow(1+r,mo)-1)*(1+r));
 }
 function gLump(rem, roi, mo) {
@@ -1195,11 +1195,11 @@ function gLump(rem, roi, mo) {
 }
 function gStepUpSIP(rem, roi, mo, stepup) {
   // Step-up SIP: first SIP amount where each year the SIP increases by stepup%
-  // FV = SIP * sum over years of: (1+roi/12)^(12*(n-y)) * 12 * ((1+roi/12)^12-1)/roi*12 ... 
+  // FV = SIP * sum over years of: (1+r)^months, where (1+r)^12 = 1+roi (compounds yearly)
   // Simpler: iterative - find base SIP via binary search
   if (mo <= 0 || rem <= 0) return 0;
   if (!stepup || stepup <= 0) return gSIP(rem, roi, mo);
-  const r = roi / 100 / 12;
+  const r = (Math.pow(1 + roi / 100, 1 / 12) - 1);
   const s = stepup / 100; // annual step-up rate
   // Binary search for initial SIP
   let lo = 0, hi = rem;
@@ -1270,7 +1270,7 @@ function gMonLabel(fromDate, m) {
 }
 // kind: 'sip' | 'step' | 'lump'. gap = amount the plan must build, base = amount already held (kept flat, as in the calculators above).
 function gPlanRows(kind, gap, base, roi, mo, stepup, fromDate) {
-  var rows = [], monthly = [], r = roi / 100 / 12, s = (stepup || 0) / 100;
+  var rows = [], monthly = [], r = (Math.pow(1 + roi / 100, 1 / 12) - 1), s = (stepup || 0) / 100;
   var sip = kind === 'step' ? gStepUpSIP(gap, roi, mo, stepup) : (kind === 'sip' ? gSIP(gap, roi, mo) : 0);
   var lump = kind === 'lump' ? gLump(gap, roi, mo) : 0;
   var fv = 0, cum = 0;
@@ -12427,7 +12427,7 @@ function showResults(id) {
 
 // Step-up SIP corpus helper
 function stepUpCorpus(monthly, roiAnnual, stepUpAnnual, years) {
-  const r = roiAnnual / 100 / 12;
+  const r = (Math.pow(1 + roiAnnual / 100, 1 / 12) - 1);
   let corpus = 0;
   let sip = monthly;
   const N = Math.round(years * 12); // part-years allowed: 19.33 yrs = 232 months
@@ -12462,14 +12462,14 @@ function solveStepUpSIP(target, roi, stepUp, years) {
 
 // Regular SIP corpus
 function sipCorpus(monthly, roiAnnual, years) {
-  const r = roiAnnual / 100 / 12;
+  const r = (Math.pow(1 + roiAnnual / 100, 1 / 12) - 1);
   const n = years * 12;
   return monthly * ((Math.pow(1+r, n) - 1) / r) * (1 + r);
 }
 
 // Solve for monthly SIP
 function solveSIP(target, roi, years) {
-  const r = roi / 100 / 12;
+  const r = (Math.pow(1 + roi / 100, 1 / 12) - 1);
   const n = years * 12;
   return target * r / ((Math.pow(1+r, n) - 1) * (1 + r));
 }
@@ -12693,7 +12693,7 @@ function mpSimulate() {
     var age = sa + y, accum = age <= ra;
     var yc = 0, yw = 0, yr = 0, mo = 0, msip = 0;
     if (accum) {
-      var r = roi / 12;
+      var r = (Math.pow(1 + roi, 1 / 12) - 1);
       msip = sip * Math.pow(1 + su, y - 1);
       for (var m = 0; m < 12; m++) {
         var pb = bal;
@@ -12702,7 +12702,7 @@ function mpSimulate() {
         yr += bal - pb - msip;
       }
     } else {
-      var rp = post / 12;
+      var rp = (Math.pow(1 + post, 1 / 12) - 1);
       var annExp = (age - ra <= dur) ? exp * Math.pow(1 + inf, (age - 1) - ra) : 0;
       var mSwp = annExp / 12;
       var mSide = (age - ra <= sideY) ? side : 0;
@@ -12976,7 +12976,7 @@ function calcSWP() {
 
   if (!corpus || !monthlyBase) return;
 
-  const monthlyRate = annRate / 12;
+  const monthlyRate = (Math.pow(1 + annRate, 1 / 12) - 1);
   let balance = corpus;
   let totalWithdrawn = 0, totalGrowth = 0, holdGrowth = 0;
   let monthlyW = monthlyBase;
@@ -13115,7 +13115,7 @@ function fireReset() {
 function fireSim(c0, sip0, stepR, r, yrs) {
   var c = c0, sp = sip0, out = [c0];
   for (var y = 0; y < yrs; y++) {
-    for (var m = 0; m < 12; m++) c = (c + sp) * (1 + r / 12);
+    for (var m = 0; m < 12; m++) c = (c + sp) * Math.pow(1 + r, 1 / 12);
     sp *= (1 + stepR);
     out.push(c);
   }
@@ -13162,7 +13162,7 @@ function calcFIRE() {
   set('fire-lbl-su', 'Step-Up SIP (' + g('fire-step') + '%)');
   set('fire-out-su', fmt(fireSolveSip(c0, need, stepR, roi, yrs)));
   var grownC0 = fireSim(c0, 0, 0, roi, yrs)[yrs];
-  set('fire-out-ls', fmt(Math.max(0, need - grownC0) / Math.pow(1 + roi / 12, 12 * yrs)));
+  set('fire-out-ls', fmt(Math.max(0, need - grownC0) / Math.pow(1 + roi, yrs)));
   var fireB = (window._ytAge && window._ytAge.fire) ? window._ytAge.fire.B : 2000;
   set('fire-out-a', first ? String(fireB + first) : 'Not reachable');
   showResults('fire-results');
@@ -13180,7 +13180,7 @@ function calcSWP2() {
 
   if (!corpus || !monthlyBase) return;
 
-  const monthlyRate = annRate / 12;
+  const monthlyRate = (Math.pow(1 + annRate, 1 / 12) - 1);
   let balance = corpus;
   let totalWithdrawn = 0, totalGrowth = 0, holdGrowth = 0;
   let exhaustYear = null;
@@ -13348,7 +13348,7 @@ function maRenderChips() {
 }
 
 function maCalcOne(a) {
-  const r = a.ret / 100 / 12;
+  const r = (Math.pow(1 + a.ret / 100, 1 / 12) - 1);
   let bal = a.balance, totalInv = a.balance, sip = a.sip;
   const rows = [];
   for (let yr = 1; yr <= a.dur; yr++) {
@@ -13451,7 +13451,7 @@ function calc20x() {
       }
     });
     if (Object.keys(milestoneHit).length === milestones.length) break;
-    const mRate = growth / 12;
+    const mRate = (Math.pow(1 + growth, 1 / 12) - 1);
     for (let mo = 0; mo < 12; mo++) {
       bal += curSaving;
       bal += bal * mRate;
@@ -13658,7 +13658,7 @@ function ybHook(fn, key, resultsId, build) {
 // Year-by-year accumulation that mirrors the app's own formulas
 // (due = SIP at start of month, like sipCorpus; full = whole years, like stepUpCorpus)
 function ybAccum(o) {
-  var r = o.roi / 1200, lump = o.lump || 0, step = o.step || 0, infl = o.inf || 0;
+  var r = (Math.pow(1 + o.roi / 100, 1 / 12) - 1), lump = o.lump || 0, step = o.step || 0, infl = o.inf || 0;
   var N = Math.round(o.yrs * 12);
   if (!(N > 0)) return null;
   var bal = 0, inv = lump, cur = o.sip || 0, prev = lump, rows = [];
@@ -13759,7 +13759,7 @@ function ybRetirement() {
   var R = window._ybRet; if (!R) return null;
   var nA = Math.round(R.yrsToRetire), nR = Math.round(R.yrsInRetirement);
   if (!(nA > 0) && !(nR > 0)) return null;
-  var pre = R.pre / 100, mr = pre / 12, post = R.post / 100, infl = R.inf / 100;
+  var pre = R.pre / 100, mr = (Math.pow(1 + pre, 1 / 12) - 1), post = R.post / 100, infl = R.inf / 100;
   var su = ybRetStep, stepR = (R.stepPct || 0) / 100;
   var rows = [], raws = [], ts = [], sipBal = 0, prevBal = R.ei, sip = su ? R.stepUpSip : R.monthlySip;
   for (var y = 1; y <= nA; y++) {
