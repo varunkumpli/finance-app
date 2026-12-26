@@ -15536,6 +15536,9 @@ function RulesModal({
   const applyAll = () => {
     ALL_KEYS.forEach(k => set(k)(draft[k]));
     if (annualNow > 0) {
+      // whatever Liquid/Hybrid give up moves to Flexi (and any extra they need comes out of Flexi)
+      const moved = (parseFloat(savedA.liquidInitial) || 0) - liqSize + (parseFloat(savedA.hybridInitial) || 0) - hybSize;
+      set("flexiInitial")(Math.max(0, Math.round((parseFloat(savedA.flexiInitial) || 0) + moved)));
       set("liquidInitial")(liqSize);
       set("hybridInitial")(hybSize);
     }
