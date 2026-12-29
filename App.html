@@ -14586,14 +14586,14 @@ const defaultAssumptions = {
   endYear: 2085,
   monthlyExpenses: '',
   yearlyOneTime: '',
-  inflation: 5,
+  inflation: 6,
   liquidInitial: 2500000,
   hybridInitial: 2500000,
   flexiInitial: 15000000,
   emergencyInitial: 0,
   emergencyMultiple: 0,
   liquidReturn: 6,
-  hybridReturn: 9,
+  hybridReturn: 8,
   flexiReturn: 12,
   emergencyReturn: 7,
   travelInitial: 0,
@@ -14704,6 +14704,14 @@ function withEmergency(a) {
   if (!(mult > 0) || !(annual > 0)) return a;
   return Object.assign({}, a, { emergencyInitial: Math.round(mult * annual) });
 }
+// Total of "years" years of expenses, inflating each year; "from" = how many years ahead the first one is
+function inflatedYears(annual, inflPct, from, years) {
+  const g = 1 + (parseFloat(inflPct) || 0) / 100;
+  const n = parseFloat(years) || 0;
+  let total = 0;
+  for (let k = 0; k < n; k++) total += annual * Math.pow(g, from + k) * Math.min(1, n - k);
+  return total;
+}
 function runSimulation(a, oneTimeExpenses = [], stress = null, taxMode = false, scenarios = null) {
   a = withEmergency(a);
   const years = [];
@@ -14803,7 +14811,7 @@ function runSimulation(a, oneTimeExpenses = [], stress = null, taxMode = false, 
     let refillToLiquid = 0;
     let hybGrossSoldThisYear = 0;
     if (liqRunwayAfter < a.liquidRefillTrigger) {
-      const target = effectiveExpenses * a.minLiquidRunway;
+      const target = inflatedYears(effectiveExpenses, effInflation, 1, a.minLiquidRunway);
       const netRefillNeeded = Math.max(0, target - liqAfterWithdraw);
       const travSurplus = Math.max(0, travAfterGrowth - travLendAbove);
       // Lending: Travel surplus first, then Hybrid for whatever is left. Emergency never lends to Liquid.
@@ -14853,7 +14861,7 @@ function runSimulation(a, oneTimeExpenses = [], stress = null, taxMode = false, 
     let refillToHybrid = 0;
     let flexiGrossSoldThisYear = 0;
     if (hybRunwayAfter < (a.hybridRefillTrigger != null ? a.hybridRefillTrigger : a.minHybridRunway)) {
-      const target = effectiveExpenses * a.minHybridRunway;
+      const target = inflatedYears(effectiveExpenses, effInflation, 1 + (parseFloat(a.minLiquidRunway) || 0), a.minHybridRunway);
       const netRefillNeeded = Math.max(0, target - hybAfterRefill);
       const flexiRefillResult = calcTax(netRefillNeeded, fleStart, fleGrowth, 'flexicap', taxMode, yearEquityGains);
       const flexiRefillTax = flexiRefillResult.tax;
@@ -14909,7 +14917,7 @@ function runSimulation(a, oneTimeExpenses = [], stress = null, taxMode = false, 
       // 2) Liquid, only the amount above its keep-at-least
       const stillNeeded1 = Math.max(0, emgRefillNeeded - emgRefillFromTravel);
       if (stillNeeded1 > 0) {
-        const liqKeepAmt = effectiveExpenses * a.minLiquidRunway;
+        const liqKeepAmt = inflatedYears(effectiveExpenses, effInflation, 1, a.minLiquidRunway);
         const liqSpare = Math.max(0, liqPreEmg - liqKeepAmt);
         const liqEmgResult = calcTax(stillNeeded1, liqStart, liqGrowth, 'liquid', taxMode, 0);
         liqGrossForEmg = Math.min(liqEmgResult.gross, liqSpare);
@@ -15524,8 +15532,8 @@ function RulesModal({
   const savedA = a;
   a = Object.assign({}, savedA, draft);
   const annualNow = (parseFloat(savedA.monthlyExpenses) || 0) * 12 + (parseFloat(savedA.yearlyOneTime) || 0);
-  const liqSize = Math.round(annualNow * (parseFloat(a.minLiquidRunway) || 0));
-  const hybSize = Math.round(annualNow * (parseFloat(a.minHybridRunway) || 0));
+  const liqSize = Math.round(inflatedYears(annualNow, savedA.inflation, 0, a.minLiquidRunway));
+  const hybSize = Math.round(inflatedYears(annualNow, savedA.inflation, parseFloat(a.minLiquidRunway) || 0, a.minHybridRunway));
   const emgTopSize = Math.round(annualNow * (parseFloat(a.emergencyTopUpYears) || 0));
   if (annualNow > 0 && parseFloat(a.emergencyTopUpYears) > 0) a = Object.assign({}, a, { emergencyRefillThreshold: emgTopSize });
   const dirty = ALL_KEYS.some(k => a[k] !== savedA[k]);
@@ -15582,7 +15590,7 @@ function RulesModal({
   }, h("div", null, h("div", { style: { fontSize: 19, fontWeight: 700, color: "#e2e8f0" } }, "📋 Bucket Rules & Triggers"), h("div", { style: { fontSize: 12, color: "#64748b", marginTop: 3 } }, (annualNow > 0 ? (needsApply ? "Unapplied changes \u2014 press Apply to update the simulator." : "Returns and refill rules for each bucket. Press Apply after editing.") : "Enter expenses in the sidebar to also size Liquid and Hybrid on Apply."))), h("div", { style: { display: "flex", alignItems: "center", gap: 8, flexShrink: 0 } }, h("button", {
     onClick: applyAll,
     disabled: !canApply,
-    title: annualNow > 0 ? "Liquid = " + a.minLiquidRunway + " yrs of expenses, Hybrid = " + a.minHybridRunway + " yrs of expenses" : "Applies rules and returns (Liquid and Hybrid are sized once expenses are entered)",
+    title: annualNow > 0 ? "Liquid = " + a.minLiquidRunway + " yrs of expenses, Hybrid = the next " + a.minHybridRunway + " yrs (inflation-adjusted)" : "Applies rules and returns (Liquid and Hybrid are sized once expenses are entered)",
     style: { display: "inline-flex", alignItems: "center", height: 28, padding: "0 12px", borderRadius: 8, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", cursor: canApply ? "pointer" : "not-allowed", border: "1px solid " + (canApply ? "#0ea5e9" : "#3a3a45"), background: canApply ? "#0ea5e9" : "transparent", color: canApply ? "#0b0b10" : "#475569", opacity: canApply ? 1 : 0.7 }
   }, "Apply"), h("button", {
     onClick: () => setShowInfo(v => !v),
@@ -15605,13 +15613,13 @@ function RulesModal({
       subHead("Keep at least\\n(yrs)", 2, "liqKeep"), subHead("Top up below\\n(yrs)", 2, "liqTop"), subHead("Keep at least\\n(yrs)", 2, "hybKeep"), subHead("Top up below\\n(yrs)", 2, "hybTop"),
       subHead("Top up below\\n(\u20b9)", 4, "emgTopA"),
       subHead("Lend above\\n(\u20b9)", 4, "travLend"),
-      cell("minLiquidRunway", 2, 1, false, yrsAmt(a.minLiquidRunway)), cell("liquidRefillTrigger", 2, 1, false, yrsAmt(a.liquidRefillTrigger)), cell("minHybridRunway", 2, 1, false, yrsAmt(a.minHybridRunway)), cell("hybridRefillTrigger", 2, 1, false, yrsAmt(a.hybridRefillTrigger)),
+      cell("minLiquidRunway", 2, 1, false, (annualNow > 0 && liqSize > 0 ? "= \u20b9" + fmtIN(liqSize) : "")), cell("liquidRefillTrigger", 2, 1, false, yrsAmt(a.liquidRefillTrigger)), cell("minHybridRunway", 2, 1, false, (annualNow > 0 && hybSize > 0 ? "= \u20b9" + fmtIN(hybSize) : "")), cell("hybridRefillTrigger", 2, 1, false, yrsAmt(a.hybridRefillTrigger)),
       cell("emergencyRefillThreshold", 4, 100000, true),
       cell("travelLendAbove", 4, 100000, true))),
   showInfo && h("div", { style: { columnWidth: 260, columnGap: 24, background: "#15151c", border: "1px solid #2e2e45", borderRadius: 10, padding: "12px 14px 2px" } },
     note("Returns", ["Applied every year to that bucket before withdrawals and refills.", "Shocks (if Shocks is on) are subtracted from these and shown under the box."]),
-    note("Liquid", [annualNow > 0 ? "Apply sets Liquid to " + a.minLiquidRunway + " yrs of yearly expenses = \u20b9" + fmtIN(liqSize) + "." : "Enter expenses in the sidebar so Apply can size Liquid.", "Regular expenses are always paid from Liquid.", "After paying, if Liquid runway is below the top-up trigger, Liquid is brought back up to the keep-at-least level: from Travel first (only from the surplus above its lend-above level, partial amounts are fine), and Hybrid is sold for whatever is still missing. Emergency never lends to Liquid."]),
-    note("Hybrid", [annualNow > 0 ? "Apply sets Hybrid to " + a.minHybridRunway + " yrs of yearly expenses = \u20b9" + fmtIN(hybSize) + "." : "Enter expenses in the sidebar so Apply can size Hybrid.", "Lends only to Liquid, never directly to Emergency. If Travel and Liquid cannot fill Emergency, Hybrid lends to Liquid and Liquid passes it on.", "When Hybrid runway falls below the top-up level, Flexi is sold to bring it back up to the keep-at-least level."]),
+    note("Liquid", [annualNow > 0 ? "Apply sets Liquid to " + a.minLiquidRunway + " yrs of inflation-adjusted expenses = \u20b9" + fmtIN(liqSize) + "." : "Enter expenses in the sidebar so Apply can size Liquid.", "Regular expenses are always paid from Liquid.", "After paying, if Liquid runway is below the top-up trigger, Liquid is brought back up to the keep-at-least level: from Travel first (only from the surplus above its lend-above level, partial amounts are fine), and Hybrid is sold for whatever is still missing. Emergency never lends to Liquid."]),
+    note("Hybrid", [annualNow > 0 ? "Apply sets Hybrid to the following " + a.minHybridRunway + " yrs of inflation-adjusted expenses = \u20b9" + fmtIN(hybSize) + "." : "Enter expenses in the sidebar so Apply can size Hybrid.", "Lends only to Liquid, never directly to Emergency. If Travel and Liquid cannot fill Emergency, Hybrid lends to Liquid and Liquid passes it on.", "When Hybrid runway falls below the top-up level, Flexi is sold to bring it back up to the keep-at-least level."]),
     note("Emergency", ["All Emergency amounts are in \u20b9 and grow every year at the simulator\u2019s normal inflation.", "Other one-time expenses are paid from Emergency.", "If Emergency ends the year below Top up below, it is refilled back up to the Emergency amount set in the sidebar (grown with inflation each year): from Travel first (down to the Travel amount set in the sidebar (grown with inflation)), then from Liquid (only above Liquid\u2019s keep-at-least). If it is still short, Hybrid lends to Liquid and Liquid passes it straight on to Emergency. Hybrid never gives to Emergency directly.", "Emergency never lends to Liquid. At year end, anything above the sidebar Emergency amount (grown with inflation) is swept into Travel."]),
     note("Travel", ["Travel amounts are in \u20b9 and grow every year at the simulator\u2019s normal inflation. The starting balance is the amount typed in the sidebar.", "Grows at its own return. It never pays expenses directly.", "It is the first to lend to Liquid, only from the amount above Lend above. It can lend part of the refill, and Hybrid covers the rest. Emergency top-ups come from Travel first, down to the Travel amount set in the sidebar (Lend above only limits lending to Liquid).", "Travel is only added to by Emergency's year-end sweep (anything above Emergency's sidebar amount). Whatever it lends out is gone for good."]),
     note("Flexi Cap", ["Last resort: sold only to refill Hybrid.", "Never used directly for expenses."]))
@@ -15712,7 +15720,7 @@ function simSave(obj) {
   } catch (e) {}
 }
 function App() {
-  const [a, setA] = useState(() => { const s0 = simInit("a", defaultAssumptions); return (s0.startYear === 2045 && !s0._sy41) ? Object.assign({}, s0, { startYear: 2041, _sy41: true }) : s0; });
+  const [a, setA] = useState(() => { let s0 = simInit("a", defaultAssumptions); if (s0.startYear === 2045 && !s0._sy41) s0 = Object.assign({}, s0, { startYear: 2041, _sy41: true }); if (!s0._hr8) s0 = Object.assign({}, s0, { _hr8: true, hybridReturn: s0.hybridReturn === 9 ? 8 : s0.hybridReturn }); if (!s0._inf6) s0 = Object.assign({}, s0, { _inf6: true, inflation: s0.inflation === 5 ? 6 : s0.inflation }); return s0; });
   const [activeTab, setActiveTab] = useState("Overview");
   const [showSettings, setShowSettings] = useState(window.innerWidth > 700);
   const [showRules, setShowRules] = useState(false);
