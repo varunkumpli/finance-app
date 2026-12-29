@@ -15728,6 +15728,7 @@ function App() {
   const [keepTax, setKeepTax] = useState(() => simInit("keepTax", false));
   const [keepScenario, setKeepScenario] = useState(() => simInit("keepScenario", false));
   const [keepToday, setKeepToday] = useState(() => simInit("keepToday", false));
+  const [showCorpusX, setShowCorpusX] = useState(() => simInit("showCorpusX", false));
   const [stress, setStress] = useState(() => simInit("stress", defaultStress));
   const [taxMode, setTaxMode] = useState(() => simInit("taxMode", false));
   const [openLogs, setOpenLogs] = useState({});
@@ -15740,8 +15741,8 @@ function App() {
   const realRate = (todayMoney.inflation === "" || todayMoney.inflation == null || !(+todayMoney.inflation > 0)) ? 6 : +todayMoney.inflation;
   const [scenarios, setScenarios] = useState(() => simInit("scenarios", defaultScenarios));
   React.useEffect(() => {
-    simSave({ a, oneTimeExpenses, stress, scenarios, todayMoney, stressMode, taxMode, scenarioMode, keepStress, keepTax, keepScenario, keepToday });
-  }, [a, oneTimeExpenses, stress, scenarios, todayMoney, stressMode, taxMode, scenarioMode, keepStress, keepTax, keepScenario, keepToday]);
+    simSave({ a, oneTimeExpenses, stress, scenarios, todayMoney, stressMode, taxMode, scenarioMode, keepStress, keepTax, keepScenario, keepToday, showCorpusX });
+  }, [a, oneTimeExpenses, stress, scenarios, todayMoney, stressMode, taxMode, scenarioMode, keepStress, keepTax, keepScenario, keepToday, showCorpusX]);
   const addZeroReturn = () => setScenarios(prev => ({
     ...prev,
     zeroReturnRanges: [...prev.zeroReturnRanges, {
@@ -16728,9 +16729,18 @@ function App() {
     style: { display: "flex", flexDirection: "column", gap: 3 }
   }, /*#__PURE__*/React.createElement("label", {
     style: { fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.08em", textTransform: "uppercase" }
-  }, "Annual Expenses"), /*#__PURE__*/React.createElement("div", {
-    style: { padding: "9px 12px", background: "#1c1c24", border: "1px solid #3a3a45", borderRadius: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 14, fontWeight: 700, color: "#22c55e" }
-  }, \`\₹\${((a.monthlyExpenses||0)*12+(a.yearlyOneTime||0)).toLocaleString('en-IN')}\`)), /*#__PURE__*/React.createElement(InputField, {
+  }, "Annual Expenses"), /*#__PURE__*/React.createElement("div", { style: { display: "flex", gap: 8, alignItems: "stretch" } }, /*#__PURE__*/React.createElement("div", {
+    style: { padding: "9px 12px", flex: 1, minWidth: 0, background: "#1c1c24", border: "1px solid #3a3a45", borderRadius: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 14, fontWeight: 700, color: "#22c55e" }
+  }, \`\₹\${((a.monthlyExpenses||0)*12+(a.yearlyOneTime||0)).toLocaleString('en-IN')}\`), (() => {
+    const annual = (parseFloat(a.monthlyExpenses) || 0) * 12 + (parseFloat(a.yearlyOneTime) || 0);
+    const corpus = ["liquidInitial", "hybridInitial", "flexiInitial", "emergencyInitial", "travelInitial"].reduce((t, key) => t + (parseFloat(aEff[key]) || 0), 0);
+    return /*#__PURE__*/React.createElement("div", { style: { display: "flex", alignItems: "center", flexShrink: 0, borderRadius: 8, border: "1px solid " + (showCorpusX ? "#34d399" : "#3a3a45"), background: showCorpusX ? "rgba(52,211,153,0.15)" : "#1c1c24", overflow: "hidden" } }, /*#__PURE__*/React.createElement("button", {
+      onClick: () => setShowCorpusX(v => !v),
+      "aria-pressed": showCorpusX,
+      title: "Initial corpus ₹" + corpus.toLocaleString("en-IN") + " ÷ annual expenses",
+      style: { padding: "8px 10px", background: "transparent", border: "none", color: showCorpusX ? "#34d399" : "#94a3b8", cursor: "pointer", fontSize: 13, fontWeight: 600, whiteSpace: "nowrap" }
+    }, "Corpus ×"), showCorpusX && /*#__PURE__*/React.createElement("span", { style: { borderLeft: "1px solid rgba(52,211,153,0.3)", padding: "0 8px", color: "#34d399", fontSize: 13, fontWeight: 700, fontFamily: "'IBM Plex Mono', monospace" } }, annual > 0 ? (corpus / annual).toFixed(1) + "×" : "—"));
+  })())), /*#__PURE__*/React.createElement(InputField, {
     label: stressOn && stress.inflationShock ? \`Inflation Rate → \${(a.inflation + stress.inflationShock).toFixed(1)}% (shock)\` : "Inflation Rate",
     value: a.inflation,
     onChange: set("inflation"),
