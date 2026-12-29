@@ -16727,19 +16727,20 @@ function App() {
     prefix: "\₹"
   }), /*#__PURE__*/React.createElement("div", {
     style: { display: "flex", flexDirection: "column", gap: 3 }
-  }, /*#__PURE__*/React.createElement("label", {
+  }, /*#__PURE__*/React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 } }, /*#__PURE__*/React.createElement("label", {
     style: { fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.08em", textTransform: "uppercase" }
-  }, "Annual Expenses"), /*#__PURE__*/React.createElement("div", { style: { display: "flex", gap: 8, alignItems: "stretch" } }, /*#__PURE__*/React.createElement("div", {
-    style: { padding: "9px 12px", flex: 1, minWidth: 0, background: "#1c1c24", border: "1px solid #3a3a45", borderRadius: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 14, fontWeight: 700, color: "#22c55e" }
-  }, \`\₹\${((a.monthlyExpenses||0)*12+(a.yearlyOneTime||0)).toLocaleString('en-IN')}\`), (() => {
+  }, "Annual Expenses"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    role: "switch",
+    "aria-checked": showCorpusX,
+    onClick: () => setShowCorpusX(v => !v),
+    style: { display: "inline-flex", alignItems: "center", gap: 6, background: "none", border: 0, padding: 0, cursor: "pointer", color: showCorpusX ? "#e8e8f0" : "#8a8aa8", font: "600 11px Inter, sans-serif", letterSpacing: "0.3px" }
+  }, /*#__PURE__*/React.createElement("span", null, "Corpus ×"), /*#__PURE__*/React.createElement("i", { style: { position: "relative", width: 24, height: 13, borderRadius: 7, flex: "none", background: showCorpusX ? "rgba(0,212,170,.25)" : "#2e2e3a" } }, /*#__PURE__*/React.createElement("span", { style: { position: "absolute", top: 2, left: 2, width: 9, height: 9, borderRadius: "50%", background: showCorpusX ? "#00d4aa" : "#8a8aa8", transform: showCorpusX ? "translateX(11px)" : "none", transition: "transform .15s" } })))), /*#__PURE__*/React.createElement("div", {
+    style: { padding: "9px 12px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, background: "#1c1c24", border: "1px solid #3a3a45", borderRadius: 8, fontFamily: "'IBM Plex Mono',monospace", fontSize: 14, fontWeight: 700, color: "#22c55e" }
+  }, \`\₹\${((a.monthlyExpenses||0)*12+(a.yearlyOneTime||0)).toLocaleString('en-IN')}\`, showCorpusX && (() => {
     const annual = (parseFloat(a.monthlyExpenses) || 0) * 12 + (parseFloat(a.yearlyOneTime) || 0);
     const corpus = ["liquidInitial", "hybridInitial", "flexiInitial", "emergencyInitial", "travelInitial"].reduce((t, key) => t + (parseFloat(aEff[key]) || 0), 0);
-    return /*#__PURE__*/React.createElement("div", { style: { display: "flex", alignItems: "center", flexShrink: 0, borderRadius: 8, border: "1px solid " + (showCorpusX ? "#34d399" : "#3a3a45"), background: showCorpusX ? "rgba(52,211,153,0.15)" : "#1c1c24", overflow: "hidden" } }, /*#__PURE__*/React.createElement("button", {
-      onClick: () => setShowCorpusX(v => !v),
-      "aria-pressed": showCorpusX,
-      title: "Initial corpus ₹" + corpus.toLocaleString("en-IN") + " ÷ annual expenses",
-      style: { padding: "8px 10px", background: "transparent", border: "none", color: showCorpusX ? "#34d399" : "#94a3b8", cursor: "pointer", fontSize: 13, fontWeight: 600, whiteSpace: "nowrap" }
-    }, "Corpus ×"), showCorpusX && /*#__PURE__*/React.createElement("span", { style: { borderLeft: "1px solid rgba(52,211,153,0.3)", padding: "0 8px", color: "#34d399", fontSize: 13, fontWeight: 700, fontFamily: "'IBM Plex Mono', monospace" } }, annual > 0 ? (corpus / annual).toFixed(1) + "×" : "—"));
+    return /*#__PURE__*/React.createElement("span", { style: { color: "#00d4aa", fontSize: 13 }, title: "Initial corpus ₹" + corpus.toLocaleString("en-IN") + " ÷ annual expenses" }, annual > 0 ? (corpus / annual).toFixed(1) + "×" : "—");
   })())), /*#__PURE__*/React.createElement(InputField, {
     label: stressOn && stress.inflationShock ? \`Inflation Rate → \${(a.inflation + stress.inflationShock).toFixed(1)}% (shock)\` : "Inflation Rate",
     value: a.inflation,
