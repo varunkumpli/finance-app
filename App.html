@@ -11586,7 +11586,7 @@ header{position:relative}
       <div class="input-grid">
         <div class="input-group">
           <label>Age</label>
-          <input type="number" id="ret-ca" value="27" min="0" oninput="if(this.value<0)this.value=0">
+          <input type="number" id="ret-ca" value="28" min="0" oninput="if(this.value<0)this.value=0">
         </div>
         <div class="input-group">
           <label>Retirement Age</label>
@@ -11677,7 +11677,7 @@ header{position:relative}
       <div class="input-grid">
         <div class="input-group">
           <label>Current Age</label>
-          <input type="number" id="fire-age" value="27" min="0" oninput="if(this.value<0)this.value=0">
+          <input type="number" id="fire-age" value="28" min="0" oninput="if(this.value<0)this.value=0">
         </div>
         <div class="input-group">
           <label>Retire At</label>
@@ -11777,11 +11777,11 @@ header{position:relative}
         <div style="grid-column:1/-1;font-size:10px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#94a3b8;margin-top:4px;">1 · Profile &amp; Timeline</div>
         <div class="input-group">
           <label>Age</label>
-          <input type="number" id="mp-sa" value="27" min="0" oninput="if(this.value<0)this.value=0">
+          <input type="number" id="mp-sa" value="28" min="0" oninput="if(this.value<0)this.value=0">
         </div>
         <div class="input-group">
           <label>Retirement Age</label>
-          <input type="number" id="mp-ra" value="40" min="0" oninput="if(this.value<0)this.value=0">
+          <input type="number" id="mp-ra" value="45" min="0" oninput="if(this.value<0)this.value=0">
         </div>
         <div style="grid-column:1/-1;font-size:10px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#94a3b8;margin-top:4px;">2 · Accumulation (SIP)</div>
         <div class="input-group">
@@ -11802,8 +11802,7 @@ header{position:relative}
         </div>
         <div style="grid-column:1/-1;font-size:10px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#94a3b8;margin-top:4px;">3 · Retirement (SWP)</div>
         <div class="input-group">
-          <label>₹ Annual Expenses</label>
-          <div class="input-wrap"><span class="prefix">₹</span><input type="text" inputmode="numeric" id="mp-exp" value="5,00,000" oninput="fmtInput(this)"></div>
+          <label for="mp-exp">₹ Annual Expenses</label><div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;"><div class="input-wrap" style="flex:0 1 140px;min-width:0;"><span class="prefix">₹</span><input type="text" inputmode="numeric" id="mp-exp" value="5,00,000" oninput="fmtInput(this);mpExpHint()"></div><span id="mp-exp-mo" style="font-size:12px;color:#94a3b8;white-space:nowrap;">₹41,667/mo</span></div>
         </div>
         <div class="input-group">
           <label>SWP Years</label>
@@ -11832,7 +11831,7 @@ header{position:relative}
         </div>
         <div class="input-group">
           <label>Milestone Age</label>
-          <input type="number" id="mp-mage" value="27" min="0" oninput="if(this.value<0)this.value=0">
+          <input type="number" id="mp-mage" value="28" min="0" oninput="if(this.value<0)this.value=0">
         </div>
       </div>
       <button class="calc-btn" onclick="calcMasterPlanner()">Calculate</button>
@@ -12210,7 +12209,7 @@ header{position:relative}
         </div>
         <div class="input-group">
           <label>Age</label>
-          <input type="number" id="w20-age" value="27" oninput="calc20x();if(this.value<0)this.value=0" min="0">
+          <input type="number" id="w20-age" value="28" oninput="calc20x();if(this.value<0)this.value=0" min="0">
         </div>
         <div class="input-group">
           <label>₹ Savings</label>
@@ -12333,7 +12332,7 @@ header{position:relative}
         </div>
         <div class="input-group">
           <label>Mode</label>
-          <select id="inf-mode" style="background:#0f0f12;border:1px solid #2e2e3a;border-radius:8px;color:#e8e8f0;font-family:'Inter',sans-serif;font-size:13px;padding:10px 12px;width:100%;outline:none;">
+          <select id="inf-mode" style="background:#0f0f12;border:1px solid #2e2e3a;border-radius:8px;color:#e8e8f0;font-family:'Inter',sans-serif;font-size:13px;padding:10px 12px;width:140px;max-width:100%;box-sizing:border-box;outline:none;">
             <option value="future">₹ Future</option>
             <option value="present">₹ Today</option>
           </select>
@@ -12388,6 +12387,12 @@ function fmtInput(el) {
   el.value = formatted;
   var newLen = el.value.length;
   el.selectionStart = el.selectionEnd = Math.max(0, pos + (newLen - oldLen));
+}
+function mpExpHint() {
+  var el = document.getElementById('mp-exp'), out = document.getElementById('mp-exp-mo');
+  if (!el || !out) return;
+  var n = parseFloat(el.value.replace(/,/g, '')) || 0;
+  out.textContent = '₹' + Math.round(n / 12).toLocaleString('en-IN') + '/mo';
 }
 const gTxt = id => { const el = document.getElementById(id); if (!el) return 0; return parseFloat(String(el.value).replace(/,/g,'')) || 0; };
 function fmtIN(n) {
@@ -12918,6 +12923,7 @@ function resetAllCalcs() {
     d[0].value = d[1];
     if (d[0].type === 'range' || d[0].tagName === 'SELECT') d[0].dispatchEvent(new Event(d[0].tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
   });
+  mpExpHint();
   if (typeof fvpvSet === 'function') fvpvSet('ptf');
   if (typeof fireReset === 'function') fireReset();
 }
