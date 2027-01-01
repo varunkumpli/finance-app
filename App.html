@@ -12377,7 +12377,7 @@ header{position:relative}
         </div>
         <div class="input-group">
           <label>Age</label>
-          <input type="number" id="w20-age" value="28" oninput="calc20x();if(this.value<0)this.value=0" min="0">
+          <input type="number" id="w20-age" value="28" oninput="if(this.value<0)this.value=0" min="0">
         </div>
         <div class="input-group">
           <label>₹ Savings</label>
@@ -12387,11 +12387,11 @@ header{position:relative}
       <div class="input-grid" style="margin-top:0">
         <div class="input-group slider-wrap">
           <label>Portfolio Growth (%/yr)</label>
-          <div class="input-wrap"><input type="number" class="no-prefix" id="w20-growth" min="5" max="20" step="0.5" value="12" oninput="calc20x()" onchange="clampRange(this)"></div>
+          <div class="input-wrap"><input type="number" class="no-prefix" id="w20-growth" min="5" max="20" step="0.5" value="12" onchange="clampRange(this)"></div>
         </div>
         <div class="input-group slider-wrap">
           <label>Salary Increase (%/yr)</label>
-          <div class="input-wrap"><input type="number" class="no-prefix" id="w20-salrise" min="0" max="10" step="0.5" value="8" oninput="calc20x()" onchange="clampRange(this)"></div>
+          <div class="input-wrap"><input type="number" class="no-prefix" id="w20-salrise" min="0" max="10" step="0.5" value="8" onchange="clampRange(this)"></div>
         </div>
       </div>
       <button class="calc-btn" onclick="calc20x()">Calculate</button>
@@ -12784,12 +12784,9 @@ function retToggleLegacy() {
   b.classList.toggle('on', on);
   grp.style.display = on ? '' : 'none';
   if (on) { const i = document.getElementById('ret-lb'); if (i) i.focus(); }
-  const res = document.getElementById('ret-results');
-  if (res && !res.classList.contains('hidden')) calcRetirement();
 }
 function retLegacyLive() {
-  const res = document.getElementById('ret-results');
-  if (res && !res.classList.contains('hidden')) calcRetirement();
+  // Results update only when Calculate is clicked
 }
 
 function calcRetirement() {
@@ -13594,7 +13591,6 @@ function clampRange(el) {
   const lo = parseFloat(el.min), hi = parseFloat(el.max);
   if (isNaN(v)) v = parseFloat(el.defaultValue);
   el.value = Math.min(hi, Math.max(lo, v));
-  calc20x();
 }
 
 function calc20x() {
@@ -14073,8 +14069,8 @@ function ybFire() {
     }
     sIn.min = '2026';
     function refreshYb() { if (typeof ybApplyYears === 'function' && typeof ybState !== 'undefined') Object.keys(ybState).forEach(ybApplyYears); }
-    sIn.addEventListener('input', function () { rangePush(); refreshYb(); }); eIn.addEventListener('input', function () { rangePush(); refreshYb(); });
-    sIn.addEventListener('change', function () { if (!(parseInt(sIn.value, 10) >= 2026)) { sIn.value = '2026'; rangePush(); refreshYb(); } });
+    sIn.addEventListener('input', function () { rangePush(); }); eIn.addEventListener('input', function () { rangePush(); });
+    sIn.addEventListener('change', function () { if (!(parseInt(sIn.value, 10) >= 2026)) { sIn.value = '2026'; rangePush(); } });
     function setMode(m) {
       var cur = parseFloat(inp.value) || 0;
       [].forEach.call(box.children, function (b) { b.classList.remove('on', 'rng'); });
