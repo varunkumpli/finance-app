@@ -356,7 +356,7 @@ var origSet=Storage.prototype.setItem,origRemove=Storage.prototype.removeItem;
 var session=null,timer=null,ready=false,reloading=false,authMode='signin';
 var locked=false,started=false,hiddenAt=0,RELOCK_MS=300000;
 
-function isSyncKey(k){return typeof k==='string'&&k!=='mft_banner_dismissed'&&k!=='mft_fundlist_v1'&&(k.indexOf('mft_')===0||k.indexOf('bsp_')===0||k==='suite_goals');}
+function isSyncKey(k){return typeof k==='string'&&k!=='mft_banner_dismissed'&&k!=='mft_fundlist_v1'&&(k.indexOf('mft_')===0||k.indexOf('bsp_')===0||k==='suite_goals'||k==='suite_notes');}
 function rd(k){try{return LS.getItem(k);}catch(e){return null;}}
 function wr(k,v){try{origSet.call(LS,k,v);}catch(e){}}
 function rm(k){try{origRemove.call(LS,k);}catch(e){}}
@@ -629,6 +629,7 @@ window.__openAccount=function(){
   var gd=$('g-detail-panel');if(gd)gd.style.display='none';
   var gp=$('page-goals');
   prevView={goals:!!gp&&gp.style.display==='block',frame:null};
+  var np=$('page-notes');prevView.notes=np.style.display==='block';np.style.display='none';
   ['mf','calc','build','bucket'].forEach(function(k){var f=$('frame-'+k);if(f&&f.classList.contains('active')){prevView.frame=k;f.classList.remove('active');}});
   if(gp)gp.style.display='none';
   pg.style.display='block';pg.scrollTop=0;window.__acctOpen=true;
@@ -640,6 +641,7 @@ window.__closeAccount=function(){
   pg.style.display='none';window.__acctOpen=false;
   var n=document.querySelector('.nav-acct');if(n)n.classList.remove('on');
   var gp=$('page-goals');if(prevView.goals&&gp)gp.style.display='block';
+  if(prevView.notes)$('page-notes').style.display='block';
   if(prevView.frame){var f=$('frame-'+prevView.frame);if(f)f.classList.add('active');}
 };
 window.__acctToggle=function(){if(window.__acctOpen)window.__closeAccount();else window.__openAccount();};
@@ -949,6 +951,10 @@ document.addEventListener('click',function(e){var p=$('acct-pop');if(p&&p.classL
       <div class="suite-tab-icon">🎯</div>
       <div class="suite-tab-label">Goals</div>
     </button>
+    <button class="suite-tab-item" id="suite-tab-notes" onclick="switchTo('notes')">
+      <div class="suite-tab-icon">📝</div>
+      <div class="suite-tab-label">Notes</div>
+    </button>
   </div>
   <!-- MF sub-tabs (shown when MF Tracker is active) -->
   <div id="suite-tabs-mf" style="display:none;flex:1;align-items:stretch;justify-content:space-around;">
@@ -1002,6 +1008,10 @@ document.addEventListener('click',function(e){var p=$('acct-pop');if(p&&p.classL
     <button class="nav-item" onclick="switchTo('goals')" id="btn-goals">
       <span class="nav-icon">&#x1F3AF;</span>
       <span class="nav-label">Goals</span>
+    </button>
+    <button class="nav-item" onclick="switchTo('notes')" id="btn-notes">
+      <span class="nav-icon">&#x1F4DD;</span>
+      <span class="nav-label">Notes</span>
     </button>
   </div>
   <div class="nav-acct" onclick="__acctToggle()" title="Account">👤 <span id="acct-email-nav">Account</span></div>
@@ -1110,6 +1120,149 @@ document.addEventListener('click',function(e){var p=$('acct-pop');if(p&&p.classL
     </div>
   </div>
 </div>
+<div id="page-notes" style="display:none;position:absolute;inset:0;overflow-y:auto;">
+<style>
+#page-notes{background:#141418;color:#e2e8f0;font-family:'Inter',sans-serif}
+.n-wrap{max-width:720px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 12px 170px}
+#page-notes input,#page-notes textarea{width:100%;box-sizing:border-box;background:transparent;border:0;color:inherit;font:16px 'Inter',sans-serif;padding:8px 0;resize:none}
+#page-notes #n-search{background:#23232b;border-radius:28px;padding:14px 20px;margin-bottom:8px}
+.n-head{font-size:12px;color:#94a3b8;margin:14px 4px 8px}
+.n-cols{columns:2;column-gap:10px}
+.n-card{break-inside:avoid;margin-bottom:10px;border:1px solid #33333d;border-radius:12px;padding:12px 14px;cursor:pointer;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.5;max-height:260px;overflow:hidden}
+.n-card b{display:block;font-size:15px}
+#page-notes button{background:transparent;color:#e2e8f0;border:0;font-size:22px;padding:10px 14px;cursor:pointer;border-radius:12px}
+#page-notes #n-add{position:fixed;right:24px;bottom:24px;width:60px;height:60px;padding:0;background:#3a3a48;font-size:34px;border-radius:18px}
+@media(max-width:768px){#page-notes #n-add{right:16px;bottom:calc(84px + env(safe-area-inset-bottom))}}
+#n-dlg{width:100%;height:100%;max-width:720px;max-height:100%;box-sizing:border-box;border:0;padding:calc(8px + env(safe-area-inset-top)) 16px 16px;background:#1c1c22;color:#e2e8f0}
+#n-dlg[open]{display:flex;flex-direction:column}
+#n-dlg::backdrop{background:#141418}
+#n-dlg .n-row{display:flex;align-items:center}
+#page-notes #n-etitle{font-size:22px;font-weight:600}
+#page-notes #n-ebody{flex:1}
+#page-notes #n-del{margin-left:auto}
+#n-bar{display:flex;align-items:center;justify-content:flex-end;gap:4px;font-size:14px}
+#n-count{margin-right:auto;padding-left:4px}
+#page-notes #n-bar button{font-size:14px;font-weight:600;padding:8px 10px}
+#page-notes #n-bar button:disabled{opacity:.35;cursor:default}
+#page-notes .n-card{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#page-notes .n-card.sel{border-color:#8ab4f8;background:#222a3a}
+#page-notes .n-pin{float:right;font-size:15px;padding:2px 4px;margin:-4px -6px 0 6px;opacity:.35;filter:grayscale(1)}
+#page-notes .n-pin[aria-pressed="true"]{opacity:1;filter:none}
+#page-notes *{-webkit-tap-highlight-color:transparent;outline:none!important;box-shadow:none!important}
+@media(min-width:769px){
+.n-wrap{max-width:420px}
+#page-notes #n-add{right:max(24px,calc((100vw - 620px)/2 + 12px))}
+#n-dlg{left:200px;margin:auto;width:390px;height:min(640px,90vh);border:1px solid #33333d;border-radius:18px}
+#page-notes #n-dlg::backdrop{background:rgba(0,0,0,.6)}
+}
+#suite-tabs-main .suite-tab-item{min-width:0;padding-left:0!important;padding-right:0!important}
+#suite-tabs-main .suite-tab-label{font-size:9px!important;letter-spacing:0!important;max-width:none!important}
+</style>
+<div class="n-wrap">
+  <input id="n-search" placeholder="Search your notes" aria-label="Search your notes" oninput="if(nSel)nSel.clear();nRender()">
+  <div id="n-bar">
+    <span id="n-count"></span>
+    <button id="n-selbtn" onclick="nSelect()">Select</button>
+    <button id="n-delsel" onclick="nDeleteSel()">Delete</button>
+  </div>
+  <div id="n-grid"></div>
+</div>
+<button id="n-add" onclick="nAdd()" aria-label="New note">+</button>
+<dialog id="n-dlg" onclose="nClose()" oninput="nKeep()">
+  <div class="n-row">
+    <button onclick="document.getElementById('n-dlg').close()" aria-label="Back">←</button>
+    <button id="n-del" onclick="nDelete()" aria-label="Delete note">🗑️</button>
+  </div>
+  <input id="n-etitle" placeholder="Title" aria-label="Title">
+  <textarea id="n-ebody" placeholder="Note" aria-label="Note"></textarea>
+</dialog>
+</div>
+<script>
+var nList=[],nId=null;
+try{nList=JSON.parse(localStorage.getItem('suite_notes')||'[]');}catch(e){}
+function nEl(id){return document.getElementById(id);}
+function nSave(){try{localStorage.setItem('suite_notes',JSON.stringify(nList));}catch(e){alert('Could not save the note. Browser storage may be full.');}}
+function nFind(){return nList.find(function(n){return n.id===nId;});}
+function nOpen(n){
+  nId=n.id;nEl('n-etitle').value=n.t;nEl('n-ebody').value=n.b;
+  nEl('n-dlg').showModal();
+  (n.t||n.b?nEl('n-ebody'):nEl('n-etitle')).focus();
+}
+/* Click outside the note closes it (already saved while typing). The press must also start outside, so dragging to select text does not close it. */
+(function(){
+  var d=nEl('n-dlg'),out=false;
+  function outside(e){var r=d.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;}
+  d.addEventListener('pointerdown',function(e){out=e.target===d&&outside(e);});
+  d.addEventListener('click',function(e){if(out&&e.target===d&&outside(e))d.close();out=false;});
+})();
+var nSel=null,nHeld=false,nTimer=0;
+/* Touch press-and-hold starts selection. Moving (scrolling) cancels it. */
+function nHold(c,n){
+  var x=0,y=0;
+  function stop(){clearTimeout(nTimer);}
+  c.addEventListener('pointerdown',function(e){
+    nHeld=false;stop();
+    if(e.pointerType==='mouse'||nSel||e.target.className==='n-pin')return;
+    x=e.clientX;y=e.clientY;
+    nTimer=setTimeout(function(){nHeld=true;nSel=new Set([n.id]);nRender();},500);
+  });
+  c.addEventListener('pointermove',function(e){if(Math.abs(e.clientX-x)>10||Math.abs(e.clientY-y)>10)stop();});
+  c.addEventListener('pointerup',stop);
+  c.addEventListener('pointercancel',stop);
+  c.addEventListener('contextmenu',function(e){e.preventDefault();});
+}
+function nSelect(){nSel=nSel?null:new Set();nRender();}
+function nDeleteSel(){
+  if(!nSel||!nSel.size||!confirm('Delete '+nSel.size+(nSel.size>1?' notes?':' note?')))return;
+  nList=nList.filter(function(n){return !nSel.has(n.id);});nSel=null;nSave();nRender();
+}
+function nTap(n){
+  if(nHeld){nHeld=false;return;} /* the release after a hold is not a tap */
+  if(!nSel)return nOpen(n);
+  if(!nSel.delete(n.id))nSel.add(n.id);
+  nRender();
+}
+function nAdd(){var n={id:Date.now(),t:'',b:'',pin:false};nList.unshift(n);nOpen(n);}
+function nKeep(){var n=nFind();if(n){n.t=nEl('n-etitle').value;n.b=nEl('n-ebody').value;nSave();}}
+function nClose(){
+  var n=nFind();
+  if(n&&!n.t.trim()&&!n.b.trim()){nList=nList.filter(function(x){return x!==n;});nSave();}
+  nRender();
+}
+function nDelete(){if(confirm('Delete this note?')){nList=nList.filter(function(n){return n.id!==nId;});nSave();nEl('n-dlg').close();}}
+function nRender(){
+  var q=nEl('n-search').value.toLowerCase(),g=nEl('n-grid');g.textContent='';
+  var hit=nList.filter(function(n){return (n.t+' '+n.b).toLowerCase().indexOf(q)>-1;});
+  nEl('n-selbtn').textContent=nSel?'Cancel':'Select';
+  nEl('n-selbtn').hidden=!nSel&&!nList.length;
+  nEl('n-delsel').hidden=!nSel;nEl('n-delsel').disabled=!nSel||!nSel.size;
+  nEl('n-count').textContent=nSel?nSel.size+' selected':'';
+  nEl('n-add').hidden=!!nSel;
+  var pinned=hit.filter(function(n){return n.pin;}),others=hit.filter(function(n){return !n.pin;});
+  [['Pinned',pinned],['Others',others]].forEach(function(sec){
+    if(!sec[1].length)return;
+    if(pinned.length){var h=document.createElement('div');h.className='n-head';h.textContent=sec[0];g.append(h);}
+    var col=document.createElement('div');col.className='n-cols';
+    sec[1].forEach(function(n){
+      var c=document.createElement('div'),b=document.createElement('b');
+      c.className='n-card';c.tabIndex=0;b.textContent=n.t;
+      var pin=document.createElement('button');
+      pin.className='n-pin';pin.textContent='📌';pin.title=n.pin?'Unpin':'Pin';
+      pin.setAttribute('aria-label',pin.title);pin.setAttribute('aria-pressed',n.pin);
+      pin.onclick=function(e){e.stopPropagation();n.pin=!n.pin;nSave();nRender();};
+      pin.onkeydown=function(e){e.stopPropagation();};
+      c.append(pin,b,n.b);
+      if(nSel){pin.hidden=true;if(nSel.has(n.id))c.classList.add('sel');c.setAttribute('role','checkbox');c.setAttribute('aria-checked',nSel.has(n.id));}
+      c.onclick=function(){nTap(n);};
+      nHold(c,n);
+      c.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();nTap(n);}};
+      col.append(c);
+    });
+    g.append(col);
+  });
+  if(!hit.length&&q)g.textContent='No matching notes.';
+}
+</script>
 <div id="page-goals" style="display:none;position:absolute;inset:0;background:#0a0a0f;overflow-y:auto;font-family:'Inter',sans-serif;color:#e2e8f0;">
   <div style="max-width:1100px;margin:0 auto;padding:clamp(16px,4vw,28px) clamp(14px,4vw,24px);">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
@@ -2131,7 +2284,7 @@ function switchToMF() {
 function switchTo(key){
   if(window.__acctOpen&&window.__closeAccount)window.__closeAccount();
   var _gp=document.getElementById('g-detail-panel'); if(_gp) _gp.style.display='none';
-  if(key===current && !(key!=='goals' && !document.getElementById('frame-'+key).classList.contains('active')))return;
+  if(key===current && !(key!=='goals' && key!=='notes' && !document.getElementById('frame-'+key).classList.contains('active')))return;
   document.querySelectorAll('.nav-item').forEach(function(el){el.classList.remove('active');});
   var btnEl = document.getElementById('btn-'+key);
   if(btnEl) btnEl.classList.add('active');
@@ -2148,6 +2301,7 @@ function switchTo(key){
   }
   // Always hide page-goals and all frames first
   document.getElementById('page-goals').style.display='none';
+  document.getElementById('page-notes').style.display='none';
   ['mf','calc','build','bucket'].forEach(function(k){
     var f=document.getElementById('frame-'+k);
     if(f) f.classList.remove('active');
@@ -2166,7 +2320,11 @@ function switchTo(key){
       calcFrame.contentWindow.postMessage({type:'calcReset'},'*');
     }
   }
-  if(key==='goals'){
+  if(key==='notes'){
+    hideLoading();
+    document.getElementById('page-notes').style.display='block';
+    nRender();
+  } else if(key==='goals'){
     hideLoading();
     document.getElementById('page-goals').style.display='block';
     try{renderGoals();}catch(err){console.error(err);}
