@@ -467,7 +467,7 @@ function initSync(){
 function startFrames(){
   if(reloading)return;
   window.__authBlock=false;
-  if(typeof window.loadFrame==='function'){window.loadFrame('mf');setTimeout(function(){window.loadFrame('calc');},200);setTimeout(function(){window.loadFrame('bucket');},500);}
+  if(typeof window.loadFrame==='function'){window.loadFrame('calc');setTimeout(function(){window.loadFrame('mf');},200);setTimeout(function(){window.loadFrame('bucket');},500);}
 }
 
 var FAKE_DOMAIN='@financeapp.local';
@@ -929,11 +929,11 @@ document.addEventListener('click',function(e){var p=$('acct-pop');if(p&&p.classL
 <div id="suite-bottom-nav">
   <!-- Suite-level tabs (shown when NOT in MF Tracker) -->
   <div id="suite-tabs-main" style="display:flex;flex:1;align-items:stretch;justify-content:space-around;">
-    <button class="suite-tab-item active" id="suite-tab-mf" onclick="switchToMF()">
+    <button class="suite-tab-item" id="suite-tab-mf" onclick="switchToMF()">
       <div class="suite-tab-icon">📊</div>
       <div class="suite-tab-label">MF Tracker</div>
     </button>
-    <button class="suite-tab-item" id="suite-tab-calc" onclick="switchTo('calc')">
+    <button class="suite-tab-item active" id="suite-tab-calc" onclick="switchTo('calc')">
       <div class="suite-tab-icon">🧮</div>
       <div class="suite-tab-label">Calculators</div>
     </button>
@@ -976,7 +976,7 @@ document.addEventListener('click',function(e){var p=$('acct-pop');if(p&&p.classL
     <div class="logo-title">Finance App</div>
   </div>
   <div class="nav-items">
-    <button class="nav-item active expanded" onclick="mfNavClick()" id="btn-mf">
+    <button class="nav-item" onclick="mfNavClick()" id="btn-mf">
       <span class="nav-icon">&#x1F4CA;</span>
       <span class="nav-label">MF Tracker</span>
       <span class="nav-chev" aria-hidden="true">&#9654;</span>
@@ -987,7 +987,7 @@ document.addEventListener('click',function(e){var p=$('acct-pop');if(p&&p.classL
       <button class="sub-item" id="sub-portfolio" onclick="mfSubGo('portfolio')">My Portfolio</button>
       <button class="sub-item" id="sub-transactions" onclick="mfSubGo('transactions')">Transactions</button>
     </div>
-    <button class="nav-item" onclick="switchTo('calc')" id="btn-calc">
+    <button class="nav-item active" onclick="switchTo('calc')" id="btn-calc">
       <span class="nav-icon">&#x1F9EE;</span>
       <span class="nav-label">Calculators</span>
     </button>
@@ -1011,8 +1011,8 @@ document.addEventListener('click',function(e){var p=$('acct-pop');if(p&&p.classL
     <div class="loader"></div>
     <div class="loading-text">Loading...</div>
   </div>
-  <iframe id="frame-mf" class="active"></iframe>
-  <iframe id="frame-calc"></iframe>
+  <iframe id="frame-mf"></iframe>
+  <iframe id="frame-calc" class="active"></iframe>
   <iframe id="frame-build"></iframe>
   <iframe id="frame-bucket"></iframe>
 <div id="page-account">
@@ -2051,7 +2051,7 @@ window.addEventListener('message',function(e){
   }catch(ex){result=null;}
   e.source.postMessage({type:'localStorage_response',reqId:reqId,result:result},'*');
 });
-var current='mf';
+var current='calc';
 var loaded={mf:false,calc:false,build:false,bucket:false};
 function getAppHTML(key){if(key==='mf')return appMF;if(key==='calc')return appCalc;if(key==='build')return appBuild;return appBucket;}
 function loadFrame(key){
@@ -2181,13 +2181,11 @@ function switchTo(key){
   mfSubRefresh();
 }
 window.addEventListener('DOMContentLoaded',function(){
-  /* Show MF sub-tabs immediately since MF Tracker is default active tool */
+  /* Smart Calculators is the default tool on start */
   mfSubRefresh();
-  document.getElementById('suite-tabs-main').style.display = 'none';
-  document.getElementById('suite-tabs-mf').style.display = 'flex';
+  loadFrame('calc');
   /* Preload all frames at startup so tab switches are instant */
   loadFrame('mf');
-  setTimeout(function(){loadFrame('calc');},200);
   setTimeout(function(){loadFrame('bucket');},500);
   /* Hide spinner after short delay — never depends on load events */
   setTimeout(hideLoading,400);
