@@ -1185,7 +1185,7 @@ function nSave(){try{localStorage.setItem('suite_notes',JSON.stringify(nList));}
 function nFind(){return nList.find(function(n){return n.id===nId;});}
 function nOpen(n){
   nId=n.id;nEl('n-etitle').value=n.t;nEl('n-ebody').value=n.b;
-  nEl('n-dlg').showModal();
+  nEl('n-dlg').showModal();nPush();
   (n.t||n.b?nEl('n-ebody'):nEl('n-etitle')).focus();
 }
 /* Click outside the note closes it (already saved while typing). The press must also start outside, so dragging to select text does not close it. */
@@ -1204,17 +1204,27 @@ function nHold(c,n){
     nHeld=false;stop();
     if(e.pointerType==='mouse'||nSel||e.target.className==='n-pin')return;
     x=e.clientX;y=e.clientY;
-    nTimer=setTimeout(function(){nHeld=true;nSel=new Set([n.id]);nRender();},500);
+    nTimer=setTimeout(function(){nHeld=true;nSel=new Set([n.id]);nPush();nRender();},500);
   });
   c.addEventListener('pointermove',function(e){if(Math.abs(e.clientX-x)>10||Math.abs(e.clientY-y)>10)stop();});
   c.addEventListener('pointerup',stop);
   c.addEventListener('pointercancel',stop);
   c.addEventListener('contextmenu',function(e){e.preventDefault();});
 }
-function nSelect(){nSel=nSel?null:new Set();nRender();}
+function nSelect(){nSel=nSel?null:new Set();if(nSel)nPush();else nDrop();nRender();}
+/* One history entry while selecting or editing, so the phone's Back button returns to the list */
+var nLayer=false;
+function nPush(){if(!nLayer){history.pushState({notes:1},'');nLayer=true;}}
+function nDrop(){if(nLayer){nLayer=false;history.back();}}
+window.addEventListener('popstate',function(){
+  if(!nLayer)return;
+  nLayer=false;
+  if(nEl('n-dlg').open)nEl('n-dlg').close();
+  else if(nSel){nSel=null;nRender();}
+});
 function nDeleteSel(){
   if(!nSel||!nSel.size||!confirm('Delete '+nSel.size+(nSel.size>1?' notes?':' note?')))return;
-  nList=nList.filter(function(n){return !nSel.has(n.id);});nSel=null;nSave();nRender();
+  nList=nList.filter(function(n){return !nSel.has(n.id);});nSel=null;nDrop();nSave();nRender();
 }
 function nTap(n){
   if(nHeld){nHeld=false;return;} /* the release after a hold is not a tap */
@@ -1225,6 +1235,7 @@ function nTap(n){
 function nAdd(){var n={id:Date.now(),t:'',b:'',pin:false};nList.unshift(n);nOpen(n);}
 function nKeep(){var n=nFind();if(n){n.t=nEl('n-etitle').value;n.b=nEl('n-ebody').value;nSave();}}
 function nClose(){
+  nDrop();
   var n=nFind();
   if(n&&!n.t.trim()&&!n.b.trim()){nList=nList.filter(function(x){return x!==n;});nSave();}
   nRender();
@@ -2302,6 +2313,7 @@ function switchTo(key){
   // Always hide page-goals and all frames first
   document.getElementById('page-goals').style.display='none';
   document.getElementById('page-notes').style.display='none';
+  if(nSel){nSel=null;nDrop();}
   ['mf','calc','build','bucket'].forEach(function(k){
     var f=document.getElementById('frame-'+k);
     if(f) f.classList.remove('active');
